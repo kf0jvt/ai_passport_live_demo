@@ -70,5 +70,7 @@ tr.variance td { background: var(--amber-bg); }
 .topbar .settings .menu { position: absolute; right: 0; top: 40px; z-index: 10; width: 260px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); box-shadow: 0 8px 24px rgba(16, 24, 40, .18); }
 .settings .about { margin: 12px 0 0; font-size: 13px; }
 .settings .about dt { color: var(--muted); } .settings .about dd { margin: 0 0 6px; }
-.flash { padding: 10px 24px; font-size: 14px; }
+.flash { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 24px; font-size: 14px; }
+.flash-close { background: none; border: 0; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; opacity: .6; padding: 0 4px; }
+.flash-close:hover { opacity: 1; }
 .flash.ok { background: var(--green-bg); color: #166534; } .flash.bad { background: var(--red-bg); color: #991b1b; }
