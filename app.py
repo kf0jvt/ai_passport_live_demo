@@ -4,6 +4,7 @@ import logging
 from flask import Flask
 
 from erphero import db, routes
+from erphero.agents import load_agents
 from erphero.config import settings
 
 
@@ -14,6 +15,7 @@ def create_app() -> Flask:
 
     db.init_app(app)
     routes.register(app)
+    load_agents()
     return app
 
 
