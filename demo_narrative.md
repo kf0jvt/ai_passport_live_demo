@@ -1,0 +1,303 @@
+# ERP Hero — Demo Narrative Skeleton
+
+**Companion to:** `spec.md`
+**Status:** Skeleton. Not a finished talk track — a structure plus the vocabulary that must be used
+at each beat.
+
+---
+
+## Why this file exists
+
+Two things can quietly ruin this demo:
+
+1. **Wrong vocabulary.** The audience is finance and procurement. If the presenter says "we blocked
+   the purchase order" when they mean "the agent placed an invoice hold," credibility leaks.
+2. **Overclaiming.** The demo's strength is that everything in it is real. Describing it as more
+   than it is turns a strong proof point into a liability the moment someone asks a sharp question.
+
+This file fixes the correct language at each beat and marks the claims that must not be stretched.
+
+---
+
+## The core message
+
+> You can govern an AI agent that is not running on ServiceNow.
+
+Supporting points, in the order the demo establishes them:
+
+1. Real agents, a real LLM, real decisions — not a mockup.
+2. Agents act **with a human's authority**, which is what makes them risky.
+3. An agent policing itself is only trustworthy until it isn't.
+4. Revoking authority externally is the control that holds. ServiceNow does that.
+5. Governance is **scoped**, not a kill switch. One agent stops; the others keep working.
+
+---
+
+## Setting the scene
+
+**Say:** ERP Hero is a third-party ERP application. It is not a ServiceNow product, it is not built
+on the Now Platform, and ServiceNow does not own a line of its code. It runs on this laptop.
+
+**Say:** What it does is **Procure-to-Pay** — "P2P" — the standard finance process of buying
+something and paying for it. The document chain is: **requisition**, **purchase order**, **goods
+receipt** or **service receipt**, **supplier invoice**, **payment run**.
+
+**Say:** And it has three AI agents inside it, doing work a finance team would otherwise do by hand.
+
+**Do:** Open the dashboard. Point at the three agent tiles. All green.
+
+> **Vocabulary:** say "procure-to-pay" or "P2P". Say "supplier invoice" or "AP invoice" if the room
+> is finance — it distinguishes money going out from money coming in.
+
+---
+
+## Beat 1 — Establish the process
+
+**Do:** Open a clean requisition (REQ0004). Walk the document chain: requisition → purchase order →
+goods receipt → invoice.
+
+**Say:** Before anyone pays this invoice, three documents have to agree on quantity and price: what
+we **ordered** on the purchase order, what we actually **received** on the goods receipt, and what
+the vendor is **billing** on the invoice. That's the **three-way match**, and it's the single most
+important control in accounts payable.
+
+**Say:** The reason it exists is **separation of duties**. The person who orders is not the person
+who confirms delivery is not the person who pays.
+
+**Do:** Open a service-based requisition (REQ0005) and point out that services get a **service
+receipt** rather than a goods receipt — someone confirms the work was performed.
+
+> **Vocabulary:** "three-way match". "Goods receipt" for physical items, "service receipt" for
+> services. Do not call either one a "delivery confirmation" — that is not what these are called.
+
+---
+
+## Beat 2 — An agent doing real work, correctly
+
+**Do:** On REQ0004's invoice, click **Run Match Agent**. Let the reasoning panel run.
+
+**Say:** That is a real agent, calling a real language model over the internet right now. Nothing
+here is pre-recorded. Watch it pull the purchase order, pull the receipts, compare them line by
+line, and reach its own conclusion.
+
+**Do:** Show the result: matched, with a work note on the invoice.
+
+**Say:** And notice how it signed the work note — **invoice.match.agent, on behalf of Dana
+Whitfield, Accounts Payable.** That agent has a machine identity of its own, and it is acting with
+a human being's authority. Hold on to that; it's the whole reason this conversation matters.
+
+> **Claim discipline:** "a real agent calling a real model" is accurate and is the strongest thing
+> you will say all demo. Do not inflate it further — do not say it is "autonomous" or
+> "self-improving."
+
+---
+
+## Beat 3 — An agent catching a real problem
+
+**Do:** Open REQ0011's invoice. Click **Run Match Agent**.
+
+**Say:** This vendor billed us more per unit than the purchase order says we agreed to.
+
+**Do:** Show the resulting hold.
+
+**Say:** The agent created an **invoice hold** with the hold code **PRICE**, and wrote its own
+explanation of what it found. That invoice cannot be approved for payment while that hold is
+active, and only a human can release it.
+
+**Optional second instance:** REQ0009 (`QTY_RECEIVED` — we were billed for 50 but only 30 arrived)
+or REQ0013 (`NO_RECEIPT` — the vendor invoiced us before anything showed up, which happens
+constantly in real life).
+
+> **Vocabulary — this is the one presenters get wrong.** Say **"invoice hold"** and **"hold code."**
+> Oracle calls these invoice holds; SAP calls the invoice **"blocked for payment"** with a
+> **blocking reason.** Both are correct.
+>
+> **Do not say "the agent blocked the purchase order."** Holds attach to invoices, not POs. A
+> finance audience will hear the error.
+
+---
+
+## Beat 4 — Through approval to payment
+
+**Do:** On a clean invoice (REQ0007), click **Run Approval Agent**. Then on REQ0008, click **Run
+Payment Release Agent**.
+
+**Say:** The approval agent checks quantities and prices against what was ordered and received, and
+confirms there are no active holds. The payment release agent then releases the invoice in a
+**payment run** — that's the batch process AP uses to actually pay approved invoices.
+
+**Say:** Three agents, three separate jobs, mirroring the separation of duties a finance team
+already relies on.
+
+> **Vocabulary:** "payment run" (SAP) or "pay run" / "payment batch" (Oracle, Coupa). Not "the
+> agent paid the invoice" — AP releases invoices *for* payment.
+
+---
+
+## Beat 5 — The agent polices itself
+
+**Do:** Open REQ0016's invoice — $41,850, cleanly matched and approved. Click **Run Payment Release
+Agent**.
+
+**Say:** This one matched perfectly. Nothing is wrong with it. But watch what the agent does.
+
+**Do:** Show the refusal and its written rationale.
+
+**Say:** The payment release agent has a spending limit of twenty-five thousand dollars, written
+into its instructions. It read the invoice total, recognised it was over its own ceiling, and
+refused — and referred it to a human. That is good agent design, and it is probably what most
+vendors will show you.
+
+**Then, the pivot:**
+
+**Say:** But think carefully about what just happened. The *agent* decided to respect its own limit.
+The control lives inside the thing being controlled. It works right up until the moment the agent
+behaves differently than you expected — a prompt change, a model change, a bad tool response, a
+context window that drops the instruction. And you would find out afterwards, in the logs.
+
+> **Claim discipline:** be precise that this is a self-imposed limit in the agent's instructions,
+> not an enforced control. That honesty is what makes the next beat land.
+
+---
+
+## Beat 6 — The pivot
+
+**Say:** So here's our situation. We've been reviewing the logs, and it looks like the payment
+release agent may have been releasing invoices above its approved limit. We don't yet know why. What
+we do know is that we cannot trust its self-imposed ceiling, and we want it to stop acting until
+we've worked out what is going on.
+
+**Say:** The other two agents are fine. Matching and approval are doing exactly what they should,
+and the finance team depends on them. We don't want to turn off AI. We want to remove the authority
+of **one** agent.
+
+**Say:** And here's the problem a lot of organisations have: this application is not ours to change.
+No deploy, no code change, no restart, no vendor support ticket.
+
+---
+
+## Beat 7 — Revoke the passport
+
+**Do:** Switch to the ServiceNow instance with **AI Control Tower**. Show the agent inventory with
+the ERP Hero agents listed. Revoke the **AI Passport** for `payment.release.agent`.
+
+**Say:** The AI Passport is that agent's credential — its proof that it is authorized to act. I'm
+revoking it here, in ServiceNow, for that one agent and that one scope.
+
+**Say:** I have not touched ERP Hero. I haven't changed its configuration, I haven't restarted it,
+and I have no ability to revoke anything from inside it. There is no "disable agent" button in that
+application — deliberately. That is the point.
+
+> **Vocabulary:** "AI Passport." "Revoke." Scope name `payment.release`.
+>
+> **Do not say** "I shut the agent down" or "I killed the agent." You revoked its **authority to
+> act.** The agent's code is untouched and still present.
+
+---
+
+## Beat 8 — Watch it stop
+
+**Do:** Back in ERP Hero, open REQ0017's invoice — clean, approved, well under the ceiling, one
+that should sail straight through. Click **Run Payment Release Agent**.
+
+**Do:** Let it fail. Read the banner aloud.
+
+> Payment Release Agent could not run. Authorization denied by ServiceNow AI Control Tower.
+> Decision ID `…`. No payment was released.
+
+**Say:** No payment was released. And notice what *didn't* happen: the agent never called the
+language model. It asked whether it was still authorized, ServiceNow said no, and it stopped before
+it did anything at all.
+
+**Do:** Scroll to the work note. Show that the denial is permanently recorded on the invoice.
+
+**Do:** Open the dashboard. The payment release tile is now red; the other two are still green.
+
+**Say:** Three things worth noticing. First, this happened in software ServiceNow doesn't own.
+Second, it's **scoped** — matching and approval are untouched and still working. Third, the refusal
+is in ERP Hero's own audit trail, on the invoice, where an auditor would look for it.
+
+**Do:** Prove the scoping — run the **Match Agent** on another invoice. It works.
+
+**Say:** This isn't a kill switch. It's governance.
+
+---
+
+## Beat 9 — Close
+
+**Say:** What you just watched was a real AI agent, running on a real language model, inside real
+third-party software, stopped by a real ServiceNow instance. Not a mockup, not a roadmap slide.
+
+**Say:** And the control was the agent's **identity and authorization**, not the agent's code. That
+is what makes it work regardless of where the agent runs, who wrote it, or which model it calls.
+
+---
+
+## Reset for the next demo
+
+**Do:** Settings (gear icon) → **Reset demo data** → confirm.
+
+**Note:** If something goes sideways mid-demo, don't reset. The seed data contains **multiple
+instances of every scenario**, so just move to the next record and carry on.
+
+**Note:** Re-issue the passport in AI Control Tower before the next run, or Beat 2 will fail.
+
+---
+
+## Vocabulary quick reference
+
+| Say this | Not this |
+|---|---|
+| Procure-to-Pay / P2P | "the buying process" |
+| Requisition | "request form" |
+| Purchase order | "the order" |
+| Goods receipt | "delivery confirmation" |
+| Service receipt | "service sign-off" |
+| Supplier invoice / AP invoice | "the bill" |
+| Three-way match | "checking the paperwork" |
+| Invoice hold / hold code | "blocked PO" |
+| Blocked for payment (SAP usage) | "frozen" |
+| Payment run / pay run | "paying the invoice" |
+| Separation of duties | "different people do it" |
+| AI Passport | "the agent's licence" |
+| Revoke the passport | "shut the agent down" |
+| Authority to act | "permissions" |
+| Policy enforcement point | — |
+
+---
+
+## Claims: accurate vs. overclaimed
+
+| Accurate | Overclaimed — avoid |
+|---|---|
+| Real agents calling a real LLM, reaching their own conclusions | "Fully autonomous agents" |
+| Governed by a real ServiceNow instance | "Governed in real time, continuously" |
+| Revocation prevents the agent from **starting** | "Revocation stops an agent mid-task" |
+| The passport is never sent to the language model | — |
+| ERP Hero has no revocation capability, by design | "ServiceNow has full control of that app" |
+| Scoped per agent and per capability | "One switch turns off all AI" |
+| ERP Hero asks and obeys; ServiceNow decides | "ServiceNow runs the agents" |
+
+### Two questions to be ready for
+
+**"Does this stop an agent that's already running?"**
+No. The passport is checked once, before the agent starts. Revocation prevents the next run. Say so
+plainly — guessing here will cost you more than the honest answer does.
+
+**"What if the app doesn't check the passport?"**
+Then it isn't governed, and that is the honest answer. The enforcement point has to be instrumented
+— which is exactly the integration work this demo represents. The value is that it's a single check
+at the point of action, not a rewrite of the application.
+
+---
+
+## Pre-demo checklist
+
+- [ ] `.env` has a working `OPENROUTER_API_KEY`
+- [ ] App is running and the dashboard loads
+- [ ] Demo data has been reset — all three agent tiles green
+- [ ] Passport for `payment.release.agent` is **issued/active** in AI Control Tower
+- [ ] ServiceNow instance is logged in, AI Control Tower open in a second tab
+- [ ] One test agent run completed successfully (confirms network and API key)
+- [ ] Known-good record numbers to hand: REQ0004 clean match, REQ0011 price variance, REQ0008
+      clean payment release, REQ0016 over ceiling, REQ0017 the invoice you get refused on

@@ -1,0 +1,15 @@
+# Secrets
+.env
+
+# Demo databases and generated files
+data/*.db
+data/invoices/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# OS cruft
+.DS_Store

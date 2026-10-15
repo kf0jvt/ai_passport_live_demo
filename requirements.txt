@@ -1,0 +1,6 @@
+flask
+langchain
+langchain-openai
+pydantic
+python-dotenv
+pytest
