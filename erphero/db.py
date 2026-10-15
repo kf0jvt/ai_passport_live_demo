@@ -12,9 +12,14 @@ from erphero.config import settings
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 
-def connect(path: Path | str | None = None) -> sqlite3.Connection:
-    """Open a new connection. Each thread (e.g. an agent run) should open its own."""
-    conn = sqlite3.connect(str(path or settings.db_path), timeout=30)
+def connect(path: Path | str | None = None, shared_across_threads: bool = False) -> sqlite3.Connection:
+    """Open a new connection. Each thread (e.g. an agent run) should open its own.
+
+    LangChain executes tools on a worker pool, so an agent run's connection must opt in to being
+    used from those threads; it is still owned by exactly one run.
+    """
+    conn = sqlite3.connect(str(path or settings.db_path), timeout=30,
+                           check_same_thread=not shared_across_threads)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

@@ -1,0 +1,30 @@
+{# Agent action buttons (spec 7.5) and the run panel. Never disabled by passport state. #}
+{% set agent_buttons = [('invoice.match.agent', 'Run Match Agent', 'received'),
+                        ('invoice.approve.agent', 'Run Approval Agent', ['matched', 'exception']),
+                        ('payment.release.agent', 'Run Payment Release Agent', 'approved')] %}
+{% set busy = latest_run and latest_run.run_status in ('pending', 'running') %}
+<div class="card">
+  <h2>AI agents</h2>
+  <div class="actions">
+    {% for key, text, when in agent_buttons if inv.status in (when if when is not string else [when]) %}
+      <button class="btn primary" type="button" data-agent="{{ key }}" data-target="{{ inv.id }}"{{ ' disabled' if busy else '' }}>{{ text }}</button>
+    {% else %}
+      <span class="empty">No agent action applies to an invoice in status {{ inv.status|label }}.</span>
+    {% endfor %}
+  </div>
+  <div id="run-panel" class="run-panel"{{ '' if latest_run else ' hidden' }}{% if busy %} data-active-run="{{ latest_run.id }}"{% endif %}>
+    <div id="run-title" class="run-title">{% if latest_run %}{{ latest_run.display_name }} · {{ latest_run.run_number }} · {{ latest_run.run_status|label }}{% endif %}</div>
+    <div id="run-log" class="run-log">
+      {% for s in run_steps %}
+        <div class="step {{ s.kind }}"><span class="tag">{{ {'narration': 'agent', 'tool_call': 'call', 'tool_result': 'result'}.get(s.kind, s.kind) }}</span>
+        <span class="{{ '' if s.kind in ('narration', 'info') else 'mono' }}">
+          {%- if s.kind == 'tool_call' %}{{ s.tool }}({{ s.arguments|tojson }})
+          {%- elif s.kind == 'tool_result' %}{{ s.result }}{{ ' …' if s.truncated else '' }}
+          {%- elif s.kind == 'verdict' %}{{ s.output|tojson }}
+          {%- else %}{{ s.text }}{% endif -%}
+        </span></div>
+      {% endfor %}
+    </div>
+    <div id="run-result" class="run-result {{ latest_run.run_status if latest_run else '' }}">{{ (latest_run.outcome_summary or latest_run.error or '') if latest_run and not busy else '' }}</div>
+  </div>
+</div>

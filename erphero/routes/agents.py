@@ -1,8 +1,12 @@
-"""Read-only agent registry and run history. Run triggers arrive with the agent framework."""
-from flask import Blueprint, render_template
+"""Agent registry, run history, and the run trigger / status API (spec 4.7)."""
+import json
 
+from flask import Blueprint, jsonify, render_template
+
+from erphero.agents import base
 from erphero.db import get_db
-from erphero.repositories import agents
+from erphero.repositories import agents, users
+from erphero.routes import first_or_404
 
 bp = Blueprint("agents", __name__)
 
@@ -15,3 +19,27 @@ def index():
 @bp.route("/agent-runs")
 def runs():
     return render_template("agent_runs.html", rows=agents.list_runs(get_db()))
+
+
+@bp.route("/api/agents/<agent_key>/run/<int:target_id>", methods=["POST"])
+def start(agent_key, target_id):
+    """Create the run and return its id at once; the browser then polls for progress."""
+    conn = get_db()
+    first_or_404(agents.get_by_key(conn, agent_key))
+    try:
+        run_id = base.start_run(agent_key, target_id, users.get_current_user(conn)["id"])
+    except base.RunRefused as exc:
+        return jsonify(error=str(exc)), 409
+    return jsonify(run_id=run_id), 202
+
+
+@bp.route("/api/agent_runs/<int:run_id>")
+def run_status(run_id):
+    run = first_or_404(agents.get_run(get_db(), run_id))
+    return jsonify(
+        run_id=run["id"], run_number=run["run_number"], agent=run["display_name"],
+        run_status=run["run_status"], passport_outcome=run["passport_outcome"],
+        passport_decision_id=run["passport_decision_id"], outcome_summary=run["outcome_summary"],
+        error=run["error"], duration_ms=run["duration_ms"],
+        steps=json.loads(run["reasoning_log"] or "[]"),
+        terminal=run["run_status"] in ("succeeded", "failed", "denied"))

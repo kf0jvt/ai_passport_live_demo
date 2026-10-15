@@ -1,3 +1,5 @@
+import json
+
 from flask import Blueprint, redirect, render_template, request, url_for
 
 from erphero.db import get_db
@@ -28,7 +30,8 @@ def detail(record_id):
     all_holds = holds.get_holds(conn, record_id)
     runs = agents.list_runs_for_target(conn, "invoice", record_id)
     return render_template(
-        "invoice.html", inv=inv, latest_run=runs[0] if runs else None, po=po, lines=lines,
+        "invoice.html", inv=inv, latest_run=runs[0] if runs else None,
+        run_steps=json.loads(runs[0]["reasoning_log"] or "[]") if runs else [], po=po, lines=lines,
         active_holds=[h for h in all_holds if h["is_active"]],
         released_holds=[h for h in all_holds if not h["is_active"]],
         payment=payments.get_by_invoice(conn, record_id),

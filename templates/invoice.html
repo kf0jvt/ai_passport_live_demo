@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
-{% block title %}{{ inv.invoice_number }}{% endblock %}
+{% block title %}{{ inv.invoice_number }}<script src="{{ url_for('static', filename='js/agent_runs.js') }}"></script>
+{% endblock %}
 {% block content %}
 {{ page_head(inv.invoice_number, inv.vendor_name) }}
 {% include "partials/denial_banner.html" %}
@@ -18,7 +19,9 @@
 <td>{{ l.line_number }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity|qty }}</td>
 <td class="num">{{ p.quantity_ordered|qty if p else '—' }}</td><td class="num">{{ p.quantity_received|qty if p else '—' }}</td>
 <td class="num">{{ l.unit_price_cents|money }}</td><td class="num">{{ p.unit_price_cents|money if p else '—' }}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/run_panel.html" %}
 {% include "partials/holds_panel.html" %}
 {% set current = inv.invoice_number %}{% include "partials/chain.html" %}
 {% include "partials/work_notes.html" %}
+<script src="{{ url_for('static', filename='js/agent_runs.js') }}"></script>
 {% endblock %}

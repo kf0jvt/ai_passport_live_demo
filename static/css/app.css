@@ -51,3 +51,13 @@ tr.variance td { background: var(--amber-bg); }
 .note .body { margin-top: 4px; } .muted { color: var(--muted); } .empty { color: var(--muted); font-style: italic; }
 .mono { font-family: var(--mono); font-size: 13px; }
 .banner.denied { background: var(--red-bg); color: #991b1b; border: 1px solid var(--red); border-radius: var(--radius); padding: 12px var(--space); margin-bottom: var(--space); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; } .btn.primary:hover { background: var(--brand-dark); color: #fff; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.run-panel { border: 1px solid var(--border); border-radius: var(--radius); background: #fafbfc; padding: 12px; }
+.run-title { font-weight: 700; margin-bottom: 8px; }
+.run-log .step { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid var(--border); word-break: break-word; }
+.run-log .step:first-child { border-top: 0; }
+.run-log .tag { flex: none; width: 56px; font-size: 11px; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.run-log .tool_call .mono { color: var(--brand-dark); } .run-log .verdict .mono { font-weight: 700; }
+.run-result { margin-top: 8px; font-weight: 600; } .run-result.failed, .run-result.denied { color: #991b1b; } .run-result.succeeded { color: var(--green); }
