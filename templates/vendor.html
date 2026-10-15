@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}{{ vendor.name }}{% endblock %}
+{% block content %}
+{{ page_head(vendor.name, vendor.vendor_number) }}
+<div class="card"><dl class="kv">
+<dt>Type</dt><dd>{{ vendor.vendor_type }}</dd><dt>Contact</dt><dd>{{ vendor.contact_name }} · {{ vendor.contact_email }}</dd>
+<dt>Payment terms</dt><dd>{{ vendor.payment_terms }}</dd><dt>Bank account</dt><dd>•••• {{ vendor.bank_account_last4 }}</dd>
+<dt>Bank details changed</dt><dd>{{ vendor.bank_details_changed_at or '—' }}</dd>
+<dt>Hold status</dt><dd>{% if vendor.hold_status == 'on_hold' %}{{ badge('on_hold') }} {{ vendor.hold_reason or '' }}{% else %}None{% endif %}</dd></dl></div>
+<div class="card"><h2>Requisitions</h2><table>
+<thead><tr><th>Requisition</th><th>Title</th><th>PO</th><th>Status</th></tr></thead>
+<tbody>{% for r in reqs %}<tr><td><a href="{{ url_for('requisitions.detail', record_id=r.id) }}">{{ r.requisition_number }}</a></td><td>{{ r.title }}</td><td>{{ r.po_number }}</td><td>{{ badge(r.status) }}</td></tr>
+{% else %}<tr><td colspan="4" class="empty">None.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

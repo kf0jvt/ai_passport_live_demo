@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+{{ page_head("Invoices") }}
+{{ toolbar(['received','matched','exception','approved','paid','cancelled']) }}
+<div class="card"><table class="filterable">
+<thead><tr><th>Invoice</th><th>Vendor invoice #</th><th>Vendor</th><th>PO</th><th>Status</th><th>Holds</th><th>Date</th><th class="num">Total</th></tr></thead>
+<tbody>{% for r in rows %}
+<tr data-status="{{ r.status }}" data-search="{{ (r.invoice_number ~ ' ' ~ r.vendor_invoice_number ~ ' ' ~ r.vendor_name ~ ' ' ~ r.po_number)|lower }}">
+<td><a href="{{ url_for('invoices.detail', record_id=r.id) }}">{{ r.invoice_number }}</a></td><td>{{ r.vendor_invoice_number }}</td>
+<td>{{ r.vendor_name }}</td><td><a href="{{ url_for('purchase_orders.detail', record_id=r.purchase_order_id) }}">{{ r.po_number }}</a></td>
+<td>{{ badge(r.status) }}</td>
+<td>{% if r.active_hold_count %}<span class="badge bad">{{ r.active_hold_count }} active</span>{% else %}—{% endif %}</td>
+<td>{{ r.invoice_date }}</td><td class="num">{{ r.total_cents|money }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

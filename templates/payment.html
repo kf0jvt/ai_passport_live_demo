@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}{{ payment.payment_number }}{% endblock %}
+{% block content %}
+{{ page_head(payment.payment_number, payment.vendor_name) }}
+<div class="card"><dl class="kv">
+<dt>Status</dt><dd>{{ badge(payment.status) }}</dd><dt>Payment run</dt><dd>{{ payment.payment_run_number }}</dd>
+<dt>Invoice</dt><dd><a href="{{ url_for('invoices.detail', record_id=inv.id) }}">{{ inv.invoice_number }}</a></dd>
+<dt>Amount</dt><dd>{{ payment.amount_cents|money }}</dd><dt>Method</dt><dd>{{ payment.payment_method }}</dd>
+<dt>Date</dt><dd>{{ payment.payment_date }}</dd><dt>Released by</dt><dd>{{ payment.released_by_actor }}</dd></dl></div>
+{% include "partials/work_notes.html" %}
+{% endblock %}

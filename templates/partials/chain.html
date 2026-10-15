@@ -1,0 +1,16 @@
+{% from "macros.html" import badge %}
+{# Document chain. Expects `chain`; the page's own document is highlighted via `current`. #}
+<div class="card">
+  <h2>Document chain</h2>
+  <div class="chain">
+    {% for s in chain %}
+      {% if not loop.first %}<span class="arrow">→</span>{% endif %}
+      <div class="step {{ 'current' if s.number == current else '' }}">
+        <div class="kind">{{ s.kind }}</div>
+        <a href="{{ s.url }}">{{ s.number }}</a>
+        {% if s.status %}<div>{{ badge(s.status) }}</div>{% endif %}
+        {% if s.detail %}<div class="muted">{{ s.detail }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</div>

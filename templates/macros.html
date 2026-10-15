@@ -1,0 +1,23 @@
+{# Shared template helpers: status badges, list toolbar, key/value rows. #}
+{% macro badge(value) %}
+  {% set tone = {'paid':'good','approved':'good','matched':'good','received':'info','closed':'good','cleared':'good',
+    'released':'good','exception':'bad','cancelled':'bad','denied':'bad','failed':'bad','on_hold':'bad',
+    'open':'info','ordered':'info','issued':'info','partially_received':'warn','pending':'warn','running':'warn',
+    'succeeded':'good','invoiced':'info'}.get(value, '') %}
+  <span class="badge {{ tone }}">{{ value|label }}</span>
+{% endmacro %}
+
+{% macro toolbar(statuses=none) %}
+  <div class="toolbar">
+    <input id="filter-text" type="search" placeholder="Filter…" autocomplete="off">
+    {% if statuses %}
+      <select id="filter-status"><option value="">All statuses</option>
+        {% for s in statuses %}<option value="{{ s }}">{{ s|label }}</option>{% endfor %}
+      </select>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro page_head(title, subtitle=none) %}
+  <h1>{{ title }}</h1>{% if subtitle %}<div class="subtitle">{{ subtitle }}</div>{% endif %}
+{% endmacro %}

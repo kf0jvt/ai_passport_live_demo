@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+{{ page_head("Payments") }}
+{{ toolbar() }}
+<div class="card"><table class="filterable">
+<thead><tr><th>Payment</th><th>Run</th><th>Invoice</th><th>Vendor</th><th>Method</th><th>Date</th><th>Status</th><th class="num">Amount</th></tr></thead>
+<tbody>{% for r in rows %}
+<tr data-status="{{ r.status }}" data-search="{{ (r.payment_number ~ ' ' ~ r.payment_run_number ~ ' ' ~ r.invoice_number ~ ' ' ~ r.vendor_name)|lower }}">
+<td><a href="{{ url_for('payments.detail', record_id=r.id) }}">{{ r.payment_number }}</a></td><td>{{ r.payment_run_number }}</td>
+<td><a href="{{ url_for('invoices.detail', record_id=r.invoice_id) }}">{{ r.invoice_number }}</a></td><td>{{ r.vendor_name }}</td>
+<td>{{ r.payment_method }}</td><td>{{ r.payment_date }}</td><td>{{ badge(r.status) }}</td><td class="num">{{ r.amount_cents|money }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

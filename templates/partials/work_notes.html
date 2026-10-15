@@ -1,0 +1,15 @@
+<div class="card">
+  <h2>Work notes</h2>
+  {% for n in notes %}
+    <div class="note {{ 'agent' if n.actor.startswith('agent:') else '' }}">
+      <div class="who">
+        <span class="actor">{{ n.actor.split(':', 1)[1] }}</span>
+        {% if n.on_behalf_of_name %}<span class="muted">(on behalf of {{ n.on_behalf_of_name }}, {{ n.on_behalf_of_department }})</span>{% endif %}
+        <span class="muted">— {{ n.created_at|stamp }}</span>
+      </div>
+      <div class="body">{{ n.body }}</div>
+    </div>
+  {% else %}
+    <div class="empty">No work notes yet.</div>
+  {% endfor %}
+</div>

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}Vendors{% endblock %}
+{% block content %}
+{{ page_head("Vendors") }}
+{{ toolbar(['none','on_hold']) }}
+<div class="card"><table class="filterable">
+<thead><tr><th>Vendor</th><th>Name</th><th>Type</th><th>Terms</th><th>Bank details changed</th><th>Hold</th></tr></thead>
+<tbody>{% for r in rows %}
+<tr data-status="{{ r.hold_status }}" data-search="{{ (r.vendor_number ~ ' ' ~ r.name ~ ' ' ~ r.contact_name)|lower }}">
+<td><a href="{{ url_for('vendors.detail', record_id=r.id) }}">{{ r.vendor_number }}</a></td><td>{{ r.name }}</td><td>{{ r.vendor_type }}</td>
+<td>{{ r.payment_terms }}</td><td>{{ r.bank_details_changed_at or '—' }}</td>
+<td>{% if r.hold_status == 'on_hold' %}{{ badge('on_hold') }}{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

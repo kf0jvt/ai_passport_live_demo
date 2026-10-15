@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}ERP Hero{% endblock %} · ERP Hero</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  {% set ep = request.endpoint or '' %}
+  <header class="topbar">
+    <a class="logo" href="{{ url_for('dashboard.index') }}">ERP Hero</a>
+    <nav>
+      {% for endpoint, text in [('dashboard.index','Dashboard'),('requisitions.index','Requisitions'),
+        ('purchase_orders.index','Purchase Orders'),('receipts.index','Receipts'),('invoices.index','Invoices'),
+        ('payments.index','Payments'),('vendors.index','Vendors'),('agents.index','Agents'),('agents.runs','Agent Runs')] %}
+        <a href="{{ url_for(endpoint) }}" class="{{ 'active' if ep == endpoint or (ep.split('.')[0] == endpoint.split('.')[0] and endpoint != 'dashboard.index' and endpoint != 'agents.index' and endpoint != 'agents.runs') else '' }}">{{ text }}</a>
+      {% endfor %}
+    </nav>
+    <span class="user">{{ nav_user.full_name }} · {{ nav_user.job_title }}</span>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

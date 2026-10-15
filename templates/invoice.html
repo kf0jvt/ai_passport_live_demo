@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}{{ inv.invoice_number }}{% endblock %}
+{% block content %}
+{{ page_head(inv.invoice_number, inv.vendor_name) }}
+<div class="card"><dl class="kv">
+<dt>Status</dt><dd>{{ badge(inv.status) }} {% if inv.active_hold_count %}<span class="badge bad">on hold</span>{% endif %}</dd>
+<dt>Vendor invoice #</dt><dd>{{ inv.vendor_invoice_number }}</dd>
+<dt>Vendor</dt><dd><a href="{{ url_for('vendors.detail', record_id=inv.vendor_id) }}">{{ inv.vendor_name }}</a></dd>
+<dt>Purchase order</dt><dd><a href="{{ url_for('purchase_orders.detail', record_id=po.id) }}">{{ po.po_number }}</a> ({{ po.total_cents|money }})</dd>
+<dt>Invoice date</dt><dd>{{ inv.invoice_date }}</dd><dt>Received</dt><dd>{{ inv.received_date }}</dd>
+<dt>Total</dt><dd><strong>{{ inv.total_cents|money }}</strong></dd>
+{% if payment %}<dt>Payment</dt><dd><a href="{{ url_for('payments.detail', record_id=payment.id) }}">{{ payment.payment_number }}</a></dd>{% endif %}</dl></div>
+<div class="card"><h2>Lines vs. purchase order</h2><table>
+<thead><tr><th>#</th><th>Description</th><th class="num">Inv qty</th><th class="num">PO qty</th><th class="num">Received</th><th class="num">Inv price</th><th class="num">PO price</th></tr></thead>
+<tbody>{% for l in lines %}{% set p = l.po_line %}
+<tr class="{{ 'variance' if p and (l.quantity > p.quantity_received or l.quantity > p.quantity_ordered or l.unit_price_cents > p.unit_price_cents) else '' }}">
+<td>{{ l.line_number }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity|qty }}</td>
+<td class="num">{{ p.quantity_ordered|qty if p else '—' }}</td><td class="num">{{ p.quantity_received|qty if p else '—' }}</td>
+<td class="num">{{ l.unit_price_cents|money }}</td><td class="num">{{ p.unit_price_cents|money if p else '—' }}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/holds_panel.html" %}
+{% set current = inv.invoice_number %}{% include "partials/chain.html" %}
+{% include "partials/work_notes.html" %}
+{% endblock %}

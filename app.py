@@ -3,6 +3,7 @@ import logging
 
 from flask import Flask
 
+from erphero import db, routes
 from erphero.config import settings
 
 
@@ -11,11 +12,8 @@ def create_app() -> Flask:
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.secret_key = settings.flask_secret_key
 
-    @app.route("/")
-    def index():
-        return "ERP Hero is running."
-
-    # Blueprints (dashboard, record pages, agents, settings) are registered here as they are built.
+    db.init_app(app)
+    routes.register(app)
     return app
 
 

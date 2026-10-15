@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}Agents{% endblock %}
+{% block content %}
+{{ page_head("Agents", "Machine identities registered in ERP Hero. Authorization is decided by ServiceNow AI Control Tower, not here.") }}
+{{ toolbar() }}
+<div class="card"><table class="filterable">
+<thead><tr><th>Agent</th><th>Key</th><th>Scope</th><th>Ceiling</th><th>Light</th><th>Last decision</th></tr></thead>
+<tbody>{% for r in rows %}
+<tr data-status="{{ r.status_light }}" data-search="{{ (r.agent_number ~ ' ' ~ r.display_name ~ ' ' ~ r.agent_key ~ ' ' ~ r.scope)|lower }}">
+<td>{{ r.display_name }}<div class="muted">{{ r.agent_number }}</div></td><td class="mono">{{ r.agent_key }}</td><td class="mono">{{ r.scope }}</td>
+<td>{{ r.max_amount_cents|money if r.max_amount_cents else '—' }}</td>
+<td><span class="light {{ r.status_light }}"></span>{{ r.status_light }}</td>
+<td>{% if r.last_decision_outcome %}{{ r.last_decision_outcome }} <span class="mono">{{ r.last_decision_id }}</span> · {{ r.last_decision_at|stamp }}{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

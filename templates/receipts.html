@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}Receipts{% endblock %}
+{% block content %}
+{{ page_head("Receipts") }}
+{{ toolbar() }}
+<div class="card"><table class="filterable">
+<thead><tr><th>Receipt</th><th>Type</th><th>PO</th><th>Received by</th><th>Date</th></tr></thead>
+<tbody>{% for r in rows %}
+<tr data-status="{{ r.receipt_type }}" data-search="{{ (r.receipt_number ~ ' ' ~ r.po_number ~ ' ' ~ r.received_by_name ~ ' ' ~ r.receipt_type)|lower }}">
+<td><a href="{{ url_for('receipts.detail', record_id=r.id) }}">{{ r.receipt_number }}</a></td>
+<td>{{ 'Goods' if r.receipt_type == 'goods' else 'Service' }}</td>
+<td><a href="{{ url_for('purchase_orders.detail', record_id=r.purchase_order_id) }}">{{ r.po_number }}</a></td>
+<td>{{ r.received_by_name }}</td><td>{{ r.receipt_date }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

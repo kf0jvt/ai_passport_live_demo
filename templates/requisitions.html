@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}Requisitions{% endblock %}
+{% block content %}
+{{ page_head("Requisitions") }}
+{{ toolbar(['open','ordered','received','invoiced','closed','cancelled']) }}
+<div class="card"><table class="filterable">
+<thead><tr><th>Number</th><th>Title</th><th>Requester</th><th>Department</th><th>Status</th><th>Created</th></tr></thead>
+<tbody>{% for r in rows %}
+<tr data-status="{{ r.status }}" data-search="{{ (r.requisition_number ~ ' ' ~ r.title ~ ' ' ~ r.requester_name ~ ' ' ~ r.department)|lower }}">
+<td><a href="{{ url_for('requisitions.detail', record_id=r.id) }}">{{ r.requisition_number }}</a></td><td>{{ r.title }}</td>
+<td>{{ r.requester_name }}</td><td>{{ r.department }}</td><td>{{ badge(r.status) }}</td><td>{{ r.created_at|stamp }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

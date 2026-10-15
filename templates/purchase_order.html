@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
+{% block title %}{{ po.po_number }}{% endblock %}
+{% block content %}
+{{ page_head(po.po_number, po.vendor_name) }}
+<div class="card"><dl class="kv">
+<dt>Status</dt><dd>{{ badge(po.status) }}</dd>
+<dt>Requisition</dt><dd><a href="{{ url_for('requisitions.detail', record_id=po.requisition_id) }}">{{ po.requisition_number }}</a></dd>
+<dt>Vendor</dt><dd><a href="{{ url_for('vendors.detail', record_id=po.vendor_id) }}">{{ po.vendor_name }}</a> ({{ po.vendor_number }})</dd>
+<dt>Buyer</dt><dd>{{ po.buyer_name }}</dd><dt>Order date</dt><dd>{{ po.order_date }}</dd>
+<dt>Expected</dt><dd>{{ po.expected_date }}</dd><dt>Total</dt><dd>{{ po.total_cents|money }}</dd></dl></div>
+<div class="card"><h2>Lines</h2><table>
+<thead><tr><th>#</th><th>Description</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Invoiced</th><th>UoM</th><th class="num">Unit price</th></tr></thead>
+<tbody>{% for l in lines %}<tr><td>{{ l.line_number }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity_ordered|qty }}</td>
+<td class="num">{{ l.quantity_received|qty }}</td><td class="num">{{ l.quantity_invoiced|qty }}</td><td>{{ l.unit_of_measure }}</td>
+<td class="num">{{ l.unit_price_cents|money }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="grid cols-2">
+<div class="card"><h2>Receipts</h2>
+{% for r in receipts %}<div><a href="{{ url_for('receipts.detail', record_id=r.id) }}">{{ r.receipt_number }}</a>
+ <span class="muted">{{ 'goods' if r.receipt_type == 'goods' else 'service' }} · {{ r.receipt_date }} · {{ r.lines|map(attribute='quantity_received')|map('qty')|join(', ') }} received</span></div>
+{% else %}<div class="empty">Nothing received yet.</div>{% endfor %}</div>
+<div class="card"><h2>Invoice</h2>
+{% if invoice %}<a href="{{ url_for('invoices.detail', record_id=invoice.id) }}">{{ invoice.invoice_number }}</a>
+ {{ badge(invoice.status) }} {% if invoice.active_hold_count %}<span class="badge bad">{{ invoice.active_hold_count }} active hold(s)</span>{% endif %}
+ <span class="muted">{{ invoice.total_cents|money }}</span>
+{% else %}<div class="empty">No invoice yet.</div>{% endif %}</div>
+</div>
+{% set current = po.po_number %}{% include "partials/chain.html" %}
+{% include "partials/work_notes.html" %}
+{% endblock %}

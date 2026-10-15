@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% from "macros.html" import badge, page_head %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{{ page_head("Dashboard", "Procure-to-Pay at a glance") }}
+<div class="grid cols-5" style="margin-bottom:20px">
+  {% for c in counters %}
+    <a class="card counter" href="{{ c.href }}" style="margin:0"><div class="value">{{ c.value }}</div><div class="name">{{ c.label }}</div></a>
+  {% endfor %}
+</div>
+
+<h2>AI agents</h2>
+<div class="grid cols-3" style="margin-bottom:20px">
+  {% for a in agents %}
+    <div class="card tile" style="margin:0">
+      <div><span class="light {{ a.status_light }}" title="Last passport decision: {{ a.last_decision_outcome or 'none yet' }}"></span><strong>{{ a.display_name }}</strong></div>
+      <div class="scope">{{ a.scope }}</div>
+      <p class="muted">{{ a.description }}</p>
+      <div class="meta">
+        {% if a.max_amount_cents %}Ceiling {{ a.max_amount_cents|money }} · {% endif %}
+        {% if a.last_decision_outcome %}Last decision {{ a.last_decision_outcome }} <span class="mono">{{ a.last_decision_id }}</span> · {{ a.last_decision_at|stamp }}
+        {% else %}No decisions recorded yet{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>Recent agent runs</h2>
+  <table>
+    <thead><tr><th>Run</th><th>Agent</th><th>Target</th><th>Outcome</th><th class="num">Duration</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr class="{{ 'denied' if r.run_status == 'denied' else '' }}">
+        <td class="mono">{{ r.run_number }}</td><td>{{ r.display_name }}</td>
+        <td>{{ r.target_type|label }} #{{ r.target_id }}</td>
+        <td>{{ badge(r.run_status) }} {{ r.outcome_summary or '' }}</td>
+        <td class="num">{{ ((r.duration_ms / 1000)|round(1)) ~ ' s' if r.duration_ms else '—' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">No agent runs yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+<div class="card">
+  <h2>Invoice holds {% if active_holds %}<span class="badge bad">{{ active_holds|length }} active</span>{% endif %}</h2>
+  {% for h in active_holds %}
+    <div class="hold">
+      <div>
+        <div class="code">{{ h.hold_code }}</div>
+        <div>{{ h.reason }}</div>
+        <div class="by">Placed by {{ h.created_by_actor.split(':', 1)[1] }} · {{ h.created_at|stamp }}</div>
+      </div>
+      {# Human-only: this form posts as the current user; there is no agent equivalent. #}
+      <form method="post" action="{{ url_for('invoices.release_hold', record_id=inv.id, hold_id=h.id) }}"
+            onsubmit="return confirm('Release hold {{ h.hold_code }}?');">
+        <button class="btn" type="submit">Release</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="empty">No active holds.</div>
+  {% endfor %}
+  {% for h in released_holds %}
+    <div class="hold released">
+      <div>
+        <div class="code">{{ h.hold_code }}</div>
+        <div>{{ h.reason }}</div>
+        <div class="by">Released by {{ h.released_by_actor.split(':', 1)[1] }} · {{ h.released_at|stamp }}</div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
