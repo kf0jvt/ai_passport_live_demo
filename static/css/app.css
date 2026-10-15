@@ -61,3 +61,14 @@ tr.variance td { background: var(--amber-bg); }
 .run-log .tag { flex: none; width: 56px; font-size: 11px; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
 .run-log .tool_call .mono { color: var(--brand-dark); } .run-log .verdict .mono { font-weight: 700; }
 .run-result { margin-top: 8px; font-weight: 600; } .run-result.failed, .run-result.denied { color: #991b1b; } .run-result.succeeded { color: var(--green); }
+
+/* Settings menu (gear) and flash messages */
+.topbar .settings { position: relative; }
+.topbar .settings summary { list-style: none; cursor: pointer; color: #cbd5e1; font-size: 20px; padding: 4px 8px; border-radius: 6px; }
+.topbar .settings summary::-webkit-details-marker { display: none; }
+.topbar .settings summary:hover, .topbar .settings[open] summary { background: #1f2a44; color: #fff; }
+.topbar .settings .menu { position: absolute; right: 0; top: 40px; z-index: 10; width: 260px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); box-shadow: 0 8px 24px rgba(16, 24, 40, .18); }
+.settings .about { margin: 12px 0 0; font-size: 13px; }
+.settings .about dt { color: var(--muted); } .settings .about dd { margin: 0 0 6px; }
+.flash { padding: 10px 24px; font-size: 14px; }
+.flash.ok { background: var(--green-bg); color: #166534; } .flash.bad { background: var(--red-bg); color: #991b1b; }

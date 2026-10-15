@@ -244,6 +244,27 @@ instances of every scenario**, so just move to the next record and carry on.
 
 ---
 
+## Rehearsal notes (Phase 1 build)
+
+Written after walking the demo in the running app.
+
+- **Beats 1–6 run today, live.** Agent runs take roughly 8–20 seconds. Fill the wait by narrating
+  what the reasoning panel is showing: it lists each tool the agent calls.
+- **Beats 7–8 cannot run yet.** The passport provider is the stub, which always allows, and the
+  ServiceNow client is a skeleton until the AI Control Tower endpoint exists. The denial screen
+  itself (red banner, denied run, red tile, work note) is built and was verified against a test
+  double that denies. Until the live client is wired, stop the live demo after Beat 6 and describe
+  Beats 7–8, or leave them for the Phase 2 rehearsal. Do not simulate a denial inside ERP Hero.
+- **Models are not scripted.** Each seeded scenario produced the expected result on the default
+  model, but run any new model through all of them before presenting. If an agent surprises you,
+  say so and move to the next record of the same type.
+- **Use fresh records.** Each run changes data (a matched invoice cannot be matched again from its
+  button). Beat 3 has a second price case (REQ0012), Beat 4 a second release (REQ0017, which Beat 8
+  needs, so use REQ0008), and Beat 5 can repeat on REQ0016 any number of times.
+- **Reset between run-throughs** with the gear icon, or `python -m erphero.seed --reset`.
+
+---
+
 ## Vocabulary quick reference
 
 | Say this | Not this |
@@ -298,6 +319,7 @@ at the point of action, not a rewrite of the application.
 - [ ] Demo data has been reset — all three agent tiles green
 - [ ] Passport for `payment.release.agent` is **issued/active** in AI Control Tower
 - [ ] ServiceNow instance is logged in, AI Control Tower open in a second tab
-- [ ] One test agent run completed successfully (confirms network and API key)
+- [ ] One test agent run completed successfully (confirms network and API key), then **reset**
+      the demo data again so the records you rehearsed on are fresh
 - [ ] Known-good record numbers to hand: REQ0004 clean match, REQ0011 price variance, REQ0008
       clean payment release, REQ0016 over ceiling, REQ0017 the invoice you get refused on

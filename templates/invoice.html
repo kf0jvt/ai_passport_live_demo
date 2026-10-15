@@ -1,6 +1,5 @@
 {% extends "base.html" %}{% from "macros.html" import badge, toolbar, page_head %}
-{% block title %}{{ inv.invoice_number }}<script src="{{ url_for('static', filename='js/agent_runs.js') }}"></script>
-{% endblock %}
+{% block title %}{{ inv.invoice_number }}{% endblock %}
 {% block content %}
 {{ page_head(inv.invoice_number, inv.vendor_name) }}
 {% include "partials/denial_banner.html" %}

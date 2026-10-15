@@ -19,7 +19,22 @@
       {% endfor %}
     </nav>
     <span class="user">{{ nav_user.full_name }} · {{ nav_user.job_title }}</span>
+    <details class="settings">
+      <summary title="Settings" aria-label="Settings">&#9881;</summary>
+      <div class="menu">
+        <form method="post" action="{{ url_for('settings.reset') }}"
+              onsubmit="return confirm('Reset demo data? All demo activity (agent runs, holds, payments, notes) will be discarded.');">
+          <button type="submit" class="btn">Reset demo data</button>
+        </form>
+        <dl class="about"><dt>Model</dt><dd class="mono">{{ about.model }}</dd>
+          <dt>Passport provider</dt><dd class="mono">{{ about.passport_provider }}</dd>
+          <dt>Version</dt><dd>Phase 1 MVP</dd></dl>
+      </div>
+    </details>
   </header>
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="flash {{ category }}">{{ message }}</div>
+  {% endfor %}
   <main>{% block content %}{% endblock %}</main>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

@@ -38,13 +38,13 @@ def current_user() -> dict:
 
 def register(app) -> None:
     from erphero.routes import (agents, dashboard, invoices, payments, purchase_orders, receipts,
-                                requisitions, vendors)
+                                requisitions, settings, vendors)
 
     app.jinja_env.filters.update(money=money, qty=qty, stamp=stamp, label=label)
 
     @app.context_processor
     def inject_globals():
-        return {"nav_user": users.get_current_user(get_db())}
+        return {"nav_user": users.get_current_user(get_db()), "about": settings.about()}
 
-    for module in (dashboard, requisitions, purchase_orders, receipts, invoices, payments, vendors, agents):
+    for module in (dashboard, requisitions, purchase_orders, receipts, invoices, payments, vendors, agents, settings):
         app.register_blueprint(module.bp)

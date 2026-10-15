@@ -119,6 +119,7 @@ def run_chain(ctx: RunContext, *, system_prompt: str, task: str, tools: list, ou
 
     agent = create_agent(build_llm(), tools=tools, system_prompt=system_prompt,
                          response_format=output_schema)
+    ctx.log.add("info", text="Run started. The agent is reading the record and deciding what to check.")
     seen, final_state = 0, {}
     for state in agent.stream({"messages": [("user", task)]}, stream_mode="values"):
         final_state = state
