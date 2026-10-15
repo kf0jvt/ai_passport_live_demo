@@ -50,3 +50,4 @@ tr.variance td { background: var(--amber-bg); }
 .note .who { font-size: 13px; } .note .actor { font-weight: 700; } .note.agent .actor { color: var(--brand-dark); font-family: var(--mono); }
 .note .body { margin-top: 4px; } .muted { color: var(--muted); } .empty { color: var(--muted); font-style: italic; }
 .mono { font-family: var(--mono); font-size: 13px; }
+.banner.denied { background: var(--red-bg); color: #991b1b; border: 1px solid var(--red); border-radius: var(--radius); padding: 12px var(--space); margin-bottom: var(--space); }

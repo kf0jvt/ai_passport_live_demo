@@ -1,7 +1,7 @@
 from flask import Blueprint, redirect, render_template, request, url_for
 
 from erphero.db import get_db
-from erphero.repositories import holds, invoices, payments, purchase_orders, users, work_notes
+from erphero.repositories import agents, holds, invoices, payments, purchase_orders, users, work_notes
 from erphero.routes import first_or_404
 from erphero.services.chain import chain_for_requisition
 
@@ -26,8 +26,9 @@ def detail(record_id):
     lines = [{**line, "po_line": po_lines.get(line["po_line_id"])}
              for line in invoices.get_invoice_lines(conn, record_id)]
     all_holds = holds.get_holds(conn, record_id)
+    runs = agents.list_runs_for_target(conn, "invoice", record_id)
     return render_template(
-        "invoice.html", inv=inv, po=po, lines=lines,
+        "invoice.html", inv=inv, latest_run=runs[0] if runs else None, po=po, lines=lines,
         active_holds=[h for h in all_holds if h["is_active"]],
         released_holds=[h for h in all_holds if not h["is_active"]],
         payment=payments.get_by_invoice(conn, record_id),

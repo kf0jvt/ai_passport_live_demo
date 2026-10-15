@@ -1,0 +1,8 @@
+{# Red banner when the latest agent run on this record was refused authorization (spec 7.6). #}
+{% if latest_run and latest_run.run_status == 'denied' %}
+<div class="banner denied">
+  <strong>{{ latest_run.display_name }} could not run.</strong>
+  Authorization denied by ServiceNow AI Control Tower. Decision ID <span class="mono">{{ latest_run.passport_decision_id }}</span>.
+  {{ latest_run.outcome_summary.split('. ')[-1] }}
+</div>
+{% endif %}

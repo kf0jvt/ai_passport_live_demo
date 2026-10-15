@@ -2,6 +2,7 @@
 {% block title %}{{ inv.invoice_number }}{% endblock %}
 {% block content %}
 {{ page_head(inv.invoice_number, inv.vendor_name) }}
+{% include "partials/denial_banner.html" %}
 <div class="card"><dl class="kv">
 <dt>Status</dt><dd>{{ badge(inv.status) }} {% if inv.active_hold_count %}<span class="badge bad">on hold</span>{% endif %}</dd>
 <dt>Vendor invoice #</dt><dd>{{ inv.vendor_invoice_number }}</dd>
