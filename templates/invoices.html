@@ -2,7 +2,7 @@
 {% block title %}Invoices{% endblock %}
 {% block content %}
 {{ page_head("Invoices") }}
-{{ toolbar(['received','matched','exception','approved','paid','cancelled']) }}
+{{ toolbar(['received','matched','exception','approved','paid','cancelled'], selected_status) }}
 <div class="card"><table class="filterable">
 <thead><tr><th>Invoice</th><th>Vendor invoice #</th><th>Vendor</th><th>PO</th><th>Status</th><th>Holds</th><th>Date</th><th class="num">Total</th></tr></thead>
 <tbody>{% for r in rows %}

@@ -7,12 +7,12 @@
   <span class="badge {{ tone }}">{{ value|label }}</span>
 {% endmacro %}
 
-{% macro toolbar(statuses=none) %}
+{% macro toolbar(statuses=none, selected=none) %}
   <div class="toolbar">
     <input id="filter-text" type="search" placeholder="Filter…" autocomplete="off">
     {% if statuses %}
       <select id="filter-status"><option value="">All statuses</option>
-        {% for s in statuses %}<option value="{{ s }}">{{ s|label }}</option>{% endfor %}
+        {% for s in statuses %}<option value="{{ s }}"{{ " selected" if s == selected else "" }}>{{ s|label }}</option>{% endfor %}
       </select>
     {% endif %}
   </div>

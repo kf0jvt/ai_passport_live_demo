@@ -10,10 +10,11 @@ bp = Blueprint("invoices", __name__, url_prefix="/invoices")
 
 @bp.route("/")
 def index():
-    rows = invoices.list_invoices(get_db())
+    status = request.args.get("status")
+    rows = invoices.list_invoices(get_db(), status=status)
     if request.args.get("held"):
         rows = [r for r in rows if r["active_hold_count"] and r["status"] != "paid"]
-    return render_template("invoices.html", rows=rows)
+    return render_template("invoices.html", rows=rows, selected_status=status)
 
 
 @bp.route("/<int:record_id>")
