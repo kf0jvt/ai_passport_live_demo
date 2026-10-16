@@ -9,6 +9,16 @@ document.addEventListener("DOMContentLoaded", function () {
   var title = document.getElementById("run-title");
   var result = document.getElementById("run-result");
 
+  // Collapse or expand the log and result; the title line stays so the run is still identifiable.
+  var body = document.getElementById("run-body");
+  var toggle = document.getElementById("run-toggle");
+  function setCollapsed(collapsed) {
+    body.hidden = collapsed;
+    toggle.textContent = collapsed ? "Show details" : "Hide details";
+    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  }
+  toggle.addEventListener("click", function () { setCollapsed(!body.hidden); });
+
   function el(tag, cls, text) {
     var node = document.createElement(tag);
     if (cls) { node.className = cls; }
@@ -65,6 +75,7 @@ document.addEventListener("DOMContentLoaded", function () {
     button.addEventListener("click", function () {
       buttons.forEach(function (b) { b.disabled = true; });  // one run per record at a time
       panel.hidden = false;
+      setCollapsed(false);  // a new run always opens expanded
       title.textContent = "Starting…";
       log.replaceChildren();
       result.textContent = "";

@@ -13,7 +13,11 @@
     {% endfor %}
   </div>
   <div id="run-panel" class="run-panel"{{ '' if latest_run else ' hidden' }}{% if busy %} data-active-run="{{ latest_run.id }}"{% endif %}>
+    <div class="run-head">
     <div id="run-title" class="run-title">{% if latest_run %}{{ latest_run.display_name }} · {{ latest_run.run_number }} · {{ latest_run.run_status|label }}{% endif %}</div>
+    <button id="run-toggle" class="btn" type="button" aria-expanded="true" aria-controls="run-body">Hide details</button>
+    </div>
+    <div id="run-body">
     <div id="run-log" class="run-log">
       {% for s in run_steps %}
         <div class="step {{ s.kind }}"><span class="tag">{{ {'narration': 'agent', 'tool_call': 'call', 'tool_result': 'result'}.get(s.kind, s.kind) }}</span>
@@ -26,5 +30,6 @@
       {% endfor %}
     </div>
     <div id="run-result" class="run-result {{ latest_run.run_status if latest_run else '' }}">{{ (latest_run.outcome_summary or latest_run.error or '') if latest_run and not busy else '' }}</div>
+    </div>
   </div>
 </div>
