@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {"name": "erp-hero", "runtimeExecutable": ".venv/bin/python", "runtimeArgs": ["app.py"], "port": 5000}
+    {"name": "erp-hero", "runtimeExecutable": ".venv/bin/python", "runtimeArgs": ["app.py"], "port": 5001}
   ]
 }

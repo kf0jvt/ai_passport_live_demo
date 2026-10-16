@@ -40,7 +40,7 @@ def load_settings() -> Settings:
         servicenow_passport_verify_path=os.getenv("SERVICENOW_PASSPORT_VERIFY_PATH", ""),
         servicenow_auth_token=os.getenv("SERVICENOW_AUTH_TOKEN", ""),
         flask_secret_key=os.getenv("FLASK_SECRET_KEY", "change-me"),
-        port=int(os.getenv("PORT", "5000")),
+        port=int(os.getenv("PORT", "5001")),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         seed_db_path=BASE_DIR / "data" / "seed.db",
         db_path=BASE_DIR / "data" / "erphero.db",

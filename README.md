@@ -26,7 +26,7 @@ python -m erphero.seed --build
 python app.py
 ```
 
-Then open http://localhost:5000. No JavaScript build step and no CDN: the app is Flask, SQLite and
+Then open http://localhost:5001. No JavaScript build step and no CDN: the app is Flask, SQLite and
 plain static files.
 
 ## Procure-to-Pay in one minute
