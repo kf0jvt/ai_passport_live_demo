@@ -31,7 +31,7 @@
     <tbody>
     {% for r in runs %}
       <tr class="{{ 'denied' if r.run_status == 'denied' else '' }}">
-        <td class="mono">{{ r.run_number }}</td><td>{{ r.display_name }}</td>
+        <td class="mono"><a href="{{ url_for('agents.run_detail', run_id=r.id) }}">{{ r.run_number }}</a></td><td>{{ r.display_name }}</td>
         <td>{{ r.target_type|label }} #{{ r.target_id }}</td>
         <td>{{ badge(r.run_status) }} {{ r.outcome_summary or '' }}</td>
         <td class="num">{{ ((r.duration_ms / 1000)|round(1)) ~ ' s' if r.duration_ms else '—' }}</td>

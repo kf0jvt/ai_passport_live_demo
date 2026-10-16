@@ -1,0 +1,21 @@
+{# Reasoning-log steps, shared by the invoice run panel and the run detail page. #}
+{% macro steps(items) %}
+  {% for s in items %}
+    <div class="step {{ s.kind }}"><span class="tag">{{ {'narration': 'agent', 'tool_call': 'call', 'tool_result': 'result'}.get(s.kind, s.kind) }}</span>
+    <span class="{{ '' if s.kind in ('narration', 'info') else 'mono' }}">
+      {%- if s.kind == 'tool_call' %}{{ s.tool }}({{ s.arguments|tojson }})
+      {%- elif s.kind == 'tool_result' %}{{ s.result }}{{ ' …' if s.truncated else '' }}
+      {%- elif s.kind == 'verdict' %}{{ s.output|tojson }}
+      {%- else %}{{ s.text }}{% endif -%}
+    </span></div>
+  {% endfor %}
+{% endmacro %}
+
+{# One-line facts about a run: model, passport decision, duration. #}
+{% macro meta(run) %}
+  {%- set parts = [] -%}
+  {%- if run.model %}{% set _ = parts.append('Model ' ~ run.model) %}{% endif -%}
+  {%- if run.passport_outcome %}{% set _ = parts.append('Passport ' ~ run.passport_outcome ~ ' (decision ' ~ run.passport_decision_id ~ ')') %}{% endif -%}
+  {%- if run.duration_ms %}{% set _ = parts.append(((run.duration_ms / 1000)|round(1)) ~ ' s') %}{% endif -%}
+  {{ parts|join(' · ') }}
+{% endmacro %}

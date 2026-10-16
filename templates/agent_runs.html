@@ -7,7 +7,7 @@
 <thead><tr><th>Run</th><th>Agent</th><th>Target</th><th>Status</th><th>Decision</th><th>Summary</th><th class="num">Duration</th></tr></thead>
 <tbody>{% for r in rows %}
 <tr class="{{ 'denied' if r.run_status == 'denied' else '' }}" data-status="{{ r.run_status }}" data-search="{{ (r.run_number ~ ' ' ~ r.display_name ~ ' ' ~ (r.outcome_summary or ''))|lower }}">
-<td class="mono">{{ r.run_number }}</td><td>{{ r.display_name }}</td>
+<td class="mono"><a href="{{ url_for('agents.run_detail', run_id=r.id) }}">{{ r.run_number }}</a></td><td>{{ r.display_name }}</td>
 <td>{% if r.target_type == 'invoice' %}<a href="{{ url_for('invoices.detail', record_id=r.target_id) }}">invoice #{{ r.target_id }}</a>{% else %}{{ r.target_type|label }} #{{ r.target_id }}{% endif %}</td>
 <td>{{ badge(r.run_status) }}</td><td class="mono">{{ r.passport_decision_id or '—' }}</td><td>{{ r.outcome_summary or '—' }}</td>
 <td class="num">{{ ((r.duration_ms / 1000)|round(1)) ~ ' s' if r.duration_ms else '—' }}</td></tr>

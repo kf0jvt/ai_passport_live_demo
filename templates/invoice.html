@@ -11,6 +11,7 @@
 <dt>Invoice date</dt><dd>{{ inv.invoice_date }}</dd><dt>Received</dt><dd>{{ inv.received_date }}</dd>
 <dt>Total</dt><dd><strong>{{ inv.total_cents|money }}</strong></dd>
 {% if payment %}<dt>Payment</dt><dd><a href="{{ url_for('payments.detail', record_id=payment.id) }}">{{ payment.payment_number }}</a></dd>{% endif %}</dl></div>
+{% set current = inv.invoice_number %}{% include "partials/chain.html" %}
 <div class="card"><h2>Lines vs. purchase order</h2><table>
 <thead><tr><th>#</th><th>Description</th><th class="num">Inv qty</th><th class="num">PO qty</th><th class="num">Received</th><th class="num">Inv price</th><th class="num">PO price</th></tr></thead>
 <tbody>{% for l in lines %}{% set p = l.po_line %}
@@ -20,7 +21,6 @@
 <td class="num">{{ l.unit_price_cents|money }}</td><td class="num">{{ p.unit_price_cents|money if p else '—' }}</td></tr>{% endfor %}</tbody></table></div>
 {% include "partials/run_panel.html" %}
 {% include "partials/holds_panel.html" %}
-{% set current = inv.invoice_number %}{% include "partials/chain.html" %}
 {% include "partials/work_notes.html" %}
 <script src="{{ url_for('static', filename='js/agent_runs.js') }}"></script>
 {% endblock %}

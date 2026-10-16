@@ -6,7 +6,8 @@ document.addEventListener("DOMContentLoaded", function () {
   if (!panel || !buttons.length) { return; }
 
   var log = document.getElementById("run-log");
-  var title = document.getElementById("run-title");
+  var link = document.getElementById("run-link");
+  var meta = document.getElementById("run-meta");
   var result = document.getElementById("run-result");
 
   // Collapse or expand the log and result; the title line stays so the run is still identifiable.
@@ -46,7 +47,13 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function render(run) {
-    title.textContent = run.agent + " · " + run.run_number + " · " + run.run_status;
+    link.textContent = run.agent + " · " + run.run_number + " · " + run.run_status;
+    link.href = "/agent-runs/" + run.run_id;
+    var facts = [];
+    if (run.model) { facts.push("Model " + run.model); }
+    if (run.passport_outcome) { facts.push("Passport " + run.passport_outcome + " (decision " + run.passport_decision_id + ")"); }
+    if (run.duration_ms) { facts.push((run.duration_ms / 1000).toFixed(1) + " s"); }
+    meta.textContent = facts.join(" · ");
     log.replaceChildren.apply(log, run.steps.map(renderStep));
     if (run.terminal) {
       result.textContent = run.outcome_summary || run.error || "";
@@ -76,14 +83,16 @@ document.addEventListener("DOMContentLoaded", function () {
       buttons.forEach(function (b) { b.disabled = true; });  // one run per record at a time
       panel.hidden = false;
       setCollapsed(false);  // a new run always opens expanded
-      title.textContent = "Starting…";
+      link.textContent = "Starting…";
+      link.removeAttribute("href");
+      meta.textContent = "";
       log.replaceChildren();
       result.textContent = "";
       fetch("/api/agents/" + button.dataset.agent + "/run/" + button.dataset.target, { method: "POST" })
         .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
         .then(function (res) {
           if (!res.ok) {
-            title.textContent = "Could not start";
+            link.textContent = "Could not start";
             result.textContent = res.body.error;
             result.className = "run-result failed";
             buttons.forEach(function (b) { b.disabled = false; });

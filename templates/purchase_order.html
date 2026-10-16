@@ -8,6 +8,7 @@
 <dt>Vendor</dt><dd><a href="{{ url_for('vendors.detail', record_id=po.vendor_id) }}">{{ po.vendor_name }}</a> ({{ po.vendor_number }})</dd>
 <dt>Buyer</dt><dd>{{ po.buyer_name }}</dd><dt>Order date</dt><dd>{{ po.order_date }}</dd>
 <dt>Expected</dt><dd>{{ po.expected_date }}</dd><dt>Total</dt><dd>{{ po.total_cents|money }}</dd></dl></div>
+{% set current = po.po_number %}{% include "partials/chain.html" %}
 <div class="card"><h2>Lines</h2><table>
 <thead><tr><th>#</th><th>Description</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Invoiced</th><th>UoM</th><th class="num">Unit price</th></tr></thead>
 <tbody>{% for l in lines %}<tr><td>{{ l.line_number }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity_ordered|qty }}</td>
@@ -24,6 +25,5 @@
  <span class="muted">{{ invoice.total_cents|money }}</span>
 {% else %}<div class="empty">No invoice yet.</div>{% endif %}</div>
 </div>
-{% set current = po.po_number %}{% include "partials/chain.html" %}
 {% include "partials/work_notes.html" %}
 {% endblock %}

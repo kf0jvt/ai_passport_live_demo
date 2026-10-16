@@ -6,11 +6,11 @@
 <dt>Status</dt><dd>{{ badge(req.status) }}</dd><dt>Requester</dt><dd>{{ req.requester_name }}</dd>
 <dt>Department</dt><dd>{{ req.department }}</dd><dt>Created</dt><dd>{{ req.created_at|stamp }}</dd>
 <dt>Justification</dt><dd>{{ req.justification }}</dd></dl></div>
+{% set current = req.requisition_number %}{% include "partials/chain.html" %}
 <div class="card"><h2>Lines</h2><table>
 <thead><tr><th>#</th><th>Description</th><th>Type</th><th class="num">Qty</th><th>UoM</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
 <tbody>{% for l in lines %}<tr><td>{{ l.line_number }}</td><td>{{ l.item_description }}</td><td>{{ l.line_type }}</td>
 <td class="num">{{ l.quantity|qty }}</td><td>{{ l.unit_of_measure }}</td><td class="num">{{ l.unit_price_cents|money }}</td>
 <td class="num">{{ (l.quantity * l.unit_price_cents)|round|int|money }}</td></tr>{% endfor %}</tbody></table></div>
-{% set current = req.requisition_number %}{% include "partials/chain.html" %}
 {% include "partials/work_notes.html" %}
 {% endblock %}

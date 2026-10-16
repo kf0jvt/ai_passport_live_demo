@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% from "macros.html" import badge, page_head %}
+{% from "partials/run_steps.html" import steps %}
+{% block title %}{{ run.run_number }}{% endblock %}
+{% block content %}
+{{ page_head(run.run_number, run.display_name) }}
+<div class="card"><dl class="kv">
+<dt>Status</dt><dd>{{ badge(run.run_status) }}</dd>
+<dt>Agent</dt><dd>{{ run.display_name }} <span class="mono muted">{{ run.agent_key }}</span></dd>
+<dt>Target</dt><dd>{% if target_url %}<a href="{{ target_url }}">{{ target_label }}</a>{% else %}{{ target_label }}{% endif %}</dd>
+<dt>Triggered by</dt><dd>{{ triggered_by.full_name if triggered_by else '—' }}</dd>
+<dt>Passport</dt><dd>{% if run.passport_outcome %}{{ badge(run.passport_outcome) }} decision <span class="mono">{{ run.passport_decision_id }}</span>{% if run.passport_reason %} — {{ run.passport_reason }}{% endif %}{% else %}—{% endif %}</dd>
+<dt>Model</dt><dd class="mono">{{ run.model or '—' }}</dd>
+<dt>Started</dt><dd>{{ run.started_at|stamp }}</dd><dt>Finished</dt><dd>{{ run.finished_at|stamp }}</dd>
+<dt>Duration</dt><dd>{{ ((run.duration_ms / 1000)|round(1)) ~ ' s' if run.duration_ms else '—' }}</dd>
+<dt>Outcome</dt><dd><strong>{{ run.outcome_summary or '—' }}</strong></dd>
+{% if run.error %}<dt>Error</dt><dd class="run-result failed">{{ run.error }}</dd>{% endif %}</dl></div>
+<div class="card"><h2>Reasoning log</h2>
+<div class="run-log">{% if run_steps %}{{ steps(run_steps) }}{% else %}<span class="empty">No steps were recorded{{ ' (the agent never started)' if run.run_status == 'denied' else '' }}.</span>{% endif %}</div></div>
+{% if run.raw_response %}<div class="card"><h2>Structured output</h2><pre class="mono raw">{{ raw_response }}</pre></div>{% endif %}
+<p><a href="{{ url_for('agents.runs') }}">← All agent runs</a></p>
+{% endblock %}
