@@ -6,6 +6,7 @@
 <dt>Purchase order</dt><dd><a href="{{ url_for('purchase_orders.detail', record_id=po.id) }}">{{ po.po_number }}</a></dd>
 <dt>Received by</dt><dd>{{ receipt.received_by_name }}</dd><dt>Date</dt><dd>{{ receipt.receipt_date }}</dd>
 {% if receipt.notes %}<dt>Notes</dt><dd>{{ receipt.notes }}</dd>{% endif %}</dl></div>
+{% set current = receipt.receipt_number %}{% include "partials/chain.html" %}
 <div class="card"><h2>Lines</h2><table>
 <thead><tr><th>PO line</th><th>Description</th><th class="num">Received</th><th>UoM</th>{% if receipt.receipt_type == 'service' %}<th>Service period</th>{% endif %}<th>Notes</th></tr></thead>
 <tbody>{% for l in lines %}<tr><td>{{ l.po_line_number }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity_received|qty }}</td><td>{{ l.unit_of_measure }}</td>
