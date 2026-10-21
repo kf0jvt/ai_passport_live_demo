@@ -373,7 +373,7 @@ authorization.** Denied runs are the audit evidence the demo points at after rev
 | `passport_decision_id` | TEXT | Returned by the passport service |
 | `passport_reason` | TEXT | Returned by the passport service |
 | `run_status` | TEXT | `pending` \| `running` \| `succeeded` \| `failed` \| `denied` |
-| `model` | TEXT | e.g. `openai/gpt-4o-mini` |
+| `model` | TEXT | e.g. `openai/gpt-6-luna` |
 | `started_at` / `finished_at` | TEXT | |
 | `duration_ms` | INTEGER | |
 | `outcome_summary` | TEXT | The agent's conclusion in one line |
@@ -516,7 +516,7 @@ Specified now so the design does not need reopening; **not built in the MVP.**
 Agent runs take several seconds, so they do not block the request.
 
 1. The user clicks e.g. **Run Match Agent** on an invoice.
-2. `POST /api/agents/<agent_key>/run` creates an `agent_runs` row with `run_status = pending` and
+2. `POST /api/agents/<agent_key>/run/<target_id>` creates an `agent_runs` row with `run_status = pending` and
    returns the `run_id` immediately.
 3. A `threading.Thread` executes the agent, writing progress into `reasoning_log` as it goes.
 4. The browser polls `GET /api/agent_runs/<run_id>` once per second and renders the reasoning log
@@ -579,24 +579,24 @@ class PassportClient(Protocol):
     def verify(self, *, agent_key: str, scope: str, passport: str) -> PassportDecision: ...
 ```
 
-Two implementations, selected by `PASSPORT_PROVIDER` in `.env`:
+There is **one implementation**, `ServiceNowPassportClient`. It POSTs an AuthZEN request to the
+AICT Policy Decision Point (`/aict/v1/decide`) and parses the response into a `PassportDecision`.
+Its HTTP transport is injected, and `SERVICENOW_INSTANCE_URL` chooses which transport it gets:
 
-**`StubPassportClient`** — current default. Returns `allowed=True` for every request with a
-generated `decision_id` and the reason `"Stub provider: no policy decision point configured."` It
-makes no network call.
+- **`STUB`** (the default in `.env.example`) — the transport is `FakePDPHttp`, which makes no
+  network call and always admits. The request-building and response-parsing code is the same code
+  that runs against a live instance.
+- **An `https://` URL** — the transport is the real `requests` module, aimed at that instance.
 
-**`ServiceNowPassportClient`** — skeleton only in the MVP. Will POST the passport to a ServiceNow
-AI Control Tower endpoint and parse the response into a `PassportDecision`. The class, its
-configuration keys, and its error handling contract are written now; the request/response body is
-left `NotImplementedError` pending the real endpoint specification. Swapping providers changes
-**one environment variable** and touches no agent code.
+See §5.6. Going live changes **one environment variable** (plus the auth token) and touches no
+agent code. The earlier `StubPassportClient` and the `PASSPORT_PROVIDER` setting are removed.
 
 ### 5.4 Known MVP limitation
 
-Because the stub always allows, **the denial path cannot be exercised today.** The denial UI, the
-denied `agent_run` record, the red status light, and the denial work note must all still be
-implemented in the MVP — they are simply unreachable until `ServiceNowPassportClient` is wired to a
-live instance. This is accepted deliberately; there is no in-app switch to simulate a denial,
+Because `STUB` mode always admits, **the denial path cannot be exercised without a live
+instance.** The denial UI, the denied `agent_run` record, the red status light, and the denial work
+note must all still be implemented in the MVP. They are simply unreachable until
+`SERVICENOW_INSTANCE_URL` points at a live instance. This is accepted deliberately; there is no in-app switch to simulate a denial,
 because adding one would mean adding revocation logic to ERP Hero (see §1.3).
 
 ### 5.5 What enforcement cannot do
@@ -604,6 +604,181 @@ because adding one would mean adding revocation logic to ERP Hero (see §1.3).
 Revocation prevents an agent from **starting.** It does not interrupt a run already in progress.
 The passport is checked once, before the chain is invoked. This is an honest limitation and should
 be stated plainly if asked.
+
+### 5.6 PDP call plumbing (iteration 1)
+
+This iteration stubs the real network call to the AICT PDP, as described in the *AICT PDP —
+ServiceNow Quick Start Guide*. The goal is plumbing, not policy: the request body is a fixed sample
+and the simulated PDP always admits.
+
+#### 5.6.1 Where the call lives
+
+The decorator does **not** change shape. It already calls `factory.get_passport_client().verify(...)`
+and already maps the results: `allowed=False` raises `PassportDenied`, and `PassportClientError`
+fails closed. The HTTP POST lives in `ServiceNowPassportClient.verify`, so the decorator never
+touches HTTP directly.
+
+The client always runs. Only the transport underneath it changes with `SERVICENOW_INSTANCE_URL`
+(§5.6.6).
+
+#### 5.6.2 Injected HTTP transport
+
+`ServiceNowPassportClient.__init__` takes an `http` argument. This is any object with a
+`requests`-compatible `post(url, *, json, headers, timeout)` method, which returns a
+`requests.Response`-like object.
+
+- **Real:** the `requests` module itself.
+- **Fake:** `FakePDPHttp` in `erphero/passport/fake_http.py`.
+
+`factory.get_pdp_http()` reads `SERVICENOW_INSTANCE_URL` and returns `FakePDPHttp` for `STUB`, or
+`requests` otherwise.
+`get_passport_client()` passes the result into `ServiceNowPassportClient`. Tests may construct
+`ServiceNowPassportClient(..., http=<their own fake>)` directly and bypass the env lookup.
+`factory.py` remains the only place that names implementations.
+
+`FakePDPHttp` behaviour:
+
+- `post()` returns a `FakeResponse` that exposes `.status_code` (200), `.ok`, `.json()`, `.text`
+  and `.raise_for_status()`, with the same semantics as `requests`.
+- For this iteration it **always** returns this body:
+  ```json
+  { "decision": true, "context": { "aict": { "verdict": "admit" } } }
+  ```
+- It records every call in `.calls`, a list of `{url, json, headers, timeout}`, so tests can
+  assert on what was sent. The call log is held in memory only and is never logged.
+- It makes no network call.
+
+> **§1.3 / §5.4 guard:** the fake is not a denial switch. Its in-app behaviour is fixed to `admit`.
+> Fakes that return a deny, a 5xx or a timeout exist **only in tests**, never behind a setting or
+> env var that a presenter could flip.
+
+#### 5.6.3 Request
+
+- **URL:** `SERVICENOW_INSTANCE_URL` joined to `SERVICENOW_PASSPORT_VERIFY_PATH` (`/aict/v1/decide`),
+  with a single slash between them (the existing join logic). In `STUB` mode the base is the
+  placeholder `https://stub.invalid`, so the fake's call log still shows a well-formed URL.
+- **Method:** `POST`, `Content-Type: application/json`.
+- **Auth:** `Authorization: Bearer <SERVICENOW_AUTH_TOKEN>`. The token is required for a real URL;
+  if it is missing, construction raises `PassportClientError`, so the decorator fails closed. In
+  `STUB` mode the token is optional, and the header is sent only if it is set.
+- **Timeout:** `PDP_TIMEOUT_SECONDS` (default `5`), passed as `timeout=` on every call.
+- **Body:** a hardcoded sample, taken verbatim from the guide's *Your First PDP Call* example. It is
+  defined as a module constant in `servicenow.py`:
+  ```json
+  {
+    "subject": {
+      "type": "sn_agent",
+      "id": "sn:agent:hr-intake-v2",
+      "properties": {
+        "initiator": "hr-intake-v2",
+        "roles": ["agent"],
+        "groups": ["HR-Agents"],
+        "tools": ["send_notification", "create_ticket"],
+        "trust_tier": "L2"
+      }
+    },
+    "resource": {
+      "type": "sn_tool",
+      "id": "send_notification",
+      "properties": {
+        "operation": "execute",
+        "channel": "email",
+        "recipient_domain": "acme.com",
+        "sensitivity_ceiling": "internal"
+      }
+    },
+    "action": { "name": "execute" },
+    "context": {}
+  }
+  ```
+  `agent_key`, `scope` and the passport credential are **not** placed in the body this iteration.
+  A later iteration maps them in, e.g. the passport via `context.aict.passport_ref`. §5.2 still
+  applies: the credential must never appear in any log line, or in the fake's call log beyond what
+  is actually sent.
+
+#### 5.6.4 Response → `PassportDecision`
+
+| PDP outcome | Result |
+|---|---|
+| 2xx, JSON with boolean `decision: true` | `allowed=True` |
+| 2xx, JSON with boolean `decision: false` | `allowed=False` → decorator raises `PassportDenied` (red banner, denied run, work note, red light) |
+| Network error, timeout (`requests.RequestException`) | `PassportClientError` → decorator fails closed |
+| Non-2xx status | `PassportClientError` → fails closed |
+| Body is not JSON, or `decision` is missing or not a boolean | `PassportClientError` → fails closed |
+
+Field mapping:
+
+- `decision_id`: `context.aict.decision_id` if present; otherwise `"pdp-"` + 8 hex characters.
+- `reason`: `context.aict.deny_reason` if present; otherwise `"AICT PDP verdict: <verdict>"`.
+- `raw`: the parsed response JSON.
+- `evaluated_at`: the current UTC time.
+
+`decision` is authoritative. `verdict` is recorded but not acted on, so `admit_with_constraints`
+is treated as allowed and its constraints are not enforced in this iteration.
+
+> **HTTP status note:** agent runs execute in a background thread (§4.7), so there is no HTTP
+> response to return a 403 or 503 on. "Deny → 403" corresponds to the existing `PassportDenied`
+> path. "Error → 503" corresponds to the existing fail-closed path, where the `decision_id` is
+> prefixed `unavailable-` and the reason is `Passport service unavailable: …`. Neither path changes.
+
+#### 5.6.5 Logging
+
+At `INFO`, log the URL, whether the call was simulated (`STUB`), the `verdict` and the
+`decision_id`. The decorator's existing decision log line stays. At app startup, log the PDP mode
+once: `AICT PDP: STUB (simulated)` or `AICT PDP: <instance host>`. **Never log headers** (they carry the bearer token)
+and **never log the passport** (§5.2). The request body may be logged at `DEBUG` only, and only
+while it contains no credential.
+
+#### 5.6.6 Configuration
+
+`SERVICENOW_INSTANCE_URL` is the single switch between simulated and live:
+
+| Value | Behaviour |
+|---|---|
+| `STUB` (case-insensitive) | `FakePDPHttp`. No network call; always admits. Auth token optional |
+| `https://…` | Real `requests` POST to that instance. Auth token required |
+| Empty or unset | **Error, not STUB.** Construction raises `PassportClientError`, so every run fails closed with a message saying the setting is missing. A blank value must never quietly simulate in front of an audience |
+| Anything else (e.g. `http://…`, a bare hostname, a typo) | Error, as above, with a message naming the bad value |
+
+`PASSPORT_PROVIDER` and `SIMULATE_PDP_CALLS` are **removed**. Delete them from `.env`,
+`.env.example`, `Settings` and `factory.py`, and delete `stub.py` and `StubPassportClient`
+(including the `erphero.passport` export and any test usages).
+
+Keys in both `.env` and `.env.example`:
+
+```ini
+# --- ServiceNow AI Control Tower (AICT Policy Decision Point) ---
+# SERVICENOW_INSTANCE_URL is either:
+#   STUB      Simulate the PDP. No network call is made, and every agent is
+#             admitted. This is the default, for running the demo without an instance.
+#   https://  A real ServiceNow instance URL. Decisions are POSTed to
+#             <url><SERVICENOW_PASSPORT_VERIFY_PATH>, and SERVICENOW_AUTH_TOKEN is required.
+# Leaving it blank is an error: every agent run fails closed.
+SERVICENOW_INSTANCE_URL=STUB
+SERVICENOW_PASSPORT_VERIFY_PATH=/aict/v1/decide
+# Sent as "Authorization: Bearer <token>". Required unless SERVICENOW_INSTANCE_URL=STUB.
+SERVICENOW_AUTH_TOKEN=
+PDP_TIMEOUT_SECONDS=5
+```
+
+The local `.env` is set to `SERVICENOW_INSTANCE_URL=STUB` for this iteration. Going live means
+changing it to `https://demoalectriallwfau158237.service-now.com/` and setting the token.
+
+`Settings` gains `pdp_timeout_seconds: float` and a derived `pdp_simulated: bool` (true when the URL
+is `STUB`, case-insensitive). `requests` is added to `requirements.txt`.
+
+#### 5.6.7 Tests (`tests/test_passport.py`)
+
+- `get_pdp_http()` returns `FakePDPHttp` for `STUB` (and `stub`), and the `requests` module for
+  an `https://` URL.
+- An empty, `http://` or malformed `SERVICENOW_INSTANCE_URL` fails closed with a clear reason.
+- With `FakePDPHttp`, `verify()` makes exactly one POST: the URL is the joined instance URL and
+  path, `json` equals the sample body, the bearer header is present when the token is set, and
+  `timeout` equals `PDP_TIMEOUT_SECONDS`. The result is `allowed=True`.
+- Test-local fakes cover each row of §5.6.4: deny, 5xx, a raised `requests.Timeout`, a non-JSON
+  body and a missing `decision`. Each produces the mapped outcome.
+- The passport credential does not appear in the fake's call log or in captured log output.
+- Missing `SERVICENOW_AUTH_TOKEN` with a real URL fails closed. Missing token with `STUB` is fine.
 
 ---
 
@@ -702,7 +877,9 @@ A small menu containing:
 
 - **Reset demo data** — with a confirmation dialog warning that all demo activity will be
   discarded.
-- **About** — version, configured model, configured passport provider.
+- **About** — version, configured model, and the AICT PDP mode: "ServiceNow AICT (simulated)"
+  when `SERVICENOW_INSTANCE_URL=STUB`, otherwise the instance host. The presenter can confirm
+  they're live before going on stage.
 
 The settings menu contains **no agent controls of any kind.** There is nothing in ERP Hero that can
 revoke, suspend, enable, or disable an agent.
@@ -797,11 +974,12 @@ partial receipts represented in both resolved and unresolved records.
 | Database | SQLite 3 via the standard library `sqlite3` |
 | Agent framework | LangChain |
 | LLM gateway | OpenRouter, via `langchain-openai`'s `ChatOpenAI` pointed at OpenRouter's base URL |
-| Default model | `openai/gpt-4o-mini` (configurable; OpenRouter allows swapping to any model, including a local one) |
+| Default model | `openai/gpt-6-luna` (configurable; OpenRouter allows swapping to any model, including a local one) |
 | Structured output | Pydantic |
 | PDF (Phase 2) | `pypdf` to read, `reportlab` to generate samples |
 | Environment | `uv` virtual environment, `requirements.txt` |
 | Config | `python-dotenv` |
+| HTTP (PDP calls) | `requests`, injected so it can be swapped for `FakePDPHttp` (§5.6) |
 | Frontend | Vanilla JS + hand-written CSS. No build step |
 
 Flask over FastAPI: the application is server-rendered, performance is irrelevant, and Flask is the
@@ -862,8 +1040,9 @@ ai_passport_demo/
 │   └── passport/
 │       ├── __init__.py
 │       ├── client.py           # PassportDecision, PassportClient protocol, PassportDenied
-│       ├── stub.py             # StubPassportClient — always allows
-│       ├── servicenow.py       # ServiceNowPassportClient — skeleton
+│       ├── servicenow.py       # ServiceNowPassportClient — POSTs to the AICT PDP via injected http
+│       ├── fake_http.py        # FakePDPHttp — requests-compatible simulated PDP (§5.6.2)
+│       ├── factory.py          # get_passport_client(), get_pdp_http()
 │       └── decorator.py        # @requires_passport
 ├── templates/
 │   ├── base.html
@@ -893,30 +1072,36 @@ ai_passport_demo/
 # --- LLM (OpenRouter) ---
 OPENROUTER_API_KEY=
 OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-OPENROUTER_MODEL=openai/gpt-4o-mini
+OPENROUTER_MODEL=openai/gpt-6-luna
 
 # --- AI Passport ---
-# stub | servicenow
-PASSPORT_PROVIDER=stub
-
 # Passport credentials. One per agent. Never stored in the database,
 # never sent to the LLM.
 PASSPORT_INVOICE_MATCH=
 PASSPORT_INVOICE_APPROVE=
 PASSPORT_PAYMENT_RELEASE=
 
-# --- ServiceNow AI Control Tower (used when PASSPORT_PROVIDER=servicenow) ---
-SERVICENOW_INSTANCE_URL=
-SERVICENOW_PASSPORT_VERIFY_PATH=
+# --- ServiceNow AI Control Tower (AICT Policy Decision Point) ---
+# SERVICENOW_INSTANCE_URL is either:
+#   STUB      Simulate the PDP. No network call is made, and every agent is
+#             admitted. This is the default, for running the demo without an instance.
+#   https://  A real ServiceNow instance URL. Decisions are POSTed to
+#             <url><SERVICENOW_PASSPORT_VERIFY_PATH>, and SERVICENOW_AUTH_TOKEN is required.
+# Leaving it blank is an error: every agent run fails closed.
+SERVICENOW_INSTANCE_URL=STUB
+SERVICENOW_PASSPORT_VERIFY_PATH=/aict/v1/decide
+# Sent as "Authorization: Bearer <token>". Required unless SERVICENOW_INSTANCE_URL=STUB.
 SERVICENOW_AUTH_TOKEN=
+PDP_TIMEOUT_SECONDS=5
 
 # --- Application ---
 FLASK_SECRET_KEY=change-me
-PORT=5000
+PORT=5001
 LOG_LEVEL=INFO
 ```
 
-`.env.example` is committed with these keys and empty values. `.env` is in `.gitignore`.
+`.env.example` is committed with these keys. Secrets are left empty, and `SERVICENOW_INSTANCE_URL`
+is set to `STUB`. `.env` is in `.gitignore`.
 
 ### 9.4 Git
 
@@ -936,11 +1121,11 @@ python -m erphero.seed --build
 python app.py
 ```
 
-Then open `http://localhost:5000`.
+Then open `http://localhost:5001`.
 
 The README additionally covers: what the demo is for, the P2P concepts and vocabulary, the agent
-roster, how to reset demo data, how to switch models, how to swap the passport provider when a
-ServiceNow instance is available, the seed scenario table, and troubleshooting.
+roster, how to reset demo data, how to switch models, how to point `SERVICENOW_INSTANCE_URL` at a live
+instance instead of `STUB`, the seed scenario table, and troubleshooting.
 
 ---
 
@@ -972,7 +1157,7 @@ Explicitly excluded to keep the demo tight:
 1. Project scaffold, config, git, README skeleton
 2. Schema, repositories, deterministic seed, reset mechanism
 3. UI: dashboard, list pages, record pages, holds panel, work notes, document chain
-4. Passport package: decision type, client protocol, stub client, ServiceNow skeleton, decorator,
+4. Passport package: decision type, client protocol, ServiceNow client with STUB transport, decorator,
    denial handling and denial UI
 5. Agent framework: base, tools, run lifecycle, background execution, run panel with reasoning log
 6. The three MVP agents
@@ -1002,6 +1187,7 @@ Explicitly excluded to keep the demo tight:
    machine identity on behalf of the current user.
 7. The passport credential appears nowhere in any prompt, tool payload, reasoning log, LLM request,
    or log line. A test asserts this.
-8. Switching `PASSPORT_PROVIDER` requires no change to any agent module.
+8. Switching `SERVICENOW_INSTANCE_URL` between `STUB` and a live instance requires no change to any
+   agent module.
 9. Reset demo data restores the exact seeded state, every time.
 10. Nothing in the application can revoke, suspend, or disable an agent.

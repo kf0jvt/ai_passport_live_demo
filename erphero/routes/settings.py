@@ -4,6 +4,7 @@ from flask import Blueprint, flash, redirect, url_for
 from erphero import seed
 from erphero.config import settings
 from erphero.db import connect
+from erphero.passport.factory import describe_pdp_mode
 from erphero.repositories import agents
 
 bp = Blueprint("settings", __name__)
@@ -25,4 +26,4 @@ def reset():
 
 
 def about() -> dict:
-    return {"model": settings.openrouter_model, "passport_provider": settings.passport_provider}
+    return {"model": settings.openrouter_model, "pdp": describe_pdp_mode()}

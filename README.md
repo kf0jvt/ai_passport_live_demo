@@ -84,18 +84,18 @@ Agents call OpenRouter. Set `OPENROUTER_MODEL` in `.env` and restart the app. No
 - Optional tracing: set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` to see each run in
   LangSmith. Traces contain invoice data but never the passport.
 
-## Swapping the passport provider
+## Going live with the AICT PDP
 
-`PASSPORT_PROVIDER` selects the client:
+`SERVICENOW_INSTANCE_URL` is the single switch:
 
-- `stub` (default): allows every request. No network call. **With the stub, the denial path cannot
-  be reached**, which is a known limitation of the MVP.
-- `servicenow`: needs `SERVICENOW_INSTANCE_URL`, `SERVICENOW_PASSPORT_VERIFY_PATH` and
-  `SERVICENOW_AUTH_TOKEN`. The client is a skeleton until the AI Control Tower endpoint
-  specification exists, and raises `NotImplementedError` when called.
+- `STUB` (default): a fake transport answers in-process. No network call, and every agent is
+  admitted. **In this mode the denial path cannot be reached**, a known limitation of the MVP.
+- `https://<instance>`: decisions are POSTed to `<url><SERVICENOW_PASSPORT_VERIFY_PATH>` with
+  `Authorization: Bearer <SERVICENOW_AUTH_TOKEN>`. The token is required.
+- Blank or malformed: an error, never a silent simulation. Every agent run fails closed.
 
-Switching providers touches no agent code. The denial UI (red banner, denied run, red tile, work
-note) is built and tested, ready for the live client.
+`PDP_TIMEOUT_SECONDS` (default 5) bounds each call. Iteration 1 sends a fixed sample request body;
+mapping the agent and passport into it comes later. Going live touches no agent code.
 
 ## Seed scenarios
 

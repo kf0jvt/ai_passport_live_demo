@@ -6,6 +6,7 @@ from flask import Flask
 from erphero import db, routes
 from erphero.agents import load_agents
 from erphero.config import settings
+from erphero.passport.factory import describe_pdp_mode
 
 
 def create_app() -> Flask:
@@ -13,6 +14,7 @@ def create_app() -> Flask:
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.secret_key = settings.flask_secret_key
 
+    logging.getLogger(__name__).info("AICT PDP: %s", describe_pdp_mode())
     db.init_app(app)
     routes.register(app)
     load_agents()

@@ -169,21 +169,166 @@ def test_tools_expose_no_passport(conn):
     assert "passport" not in text and "credential" not in text
 
 
-def test_switching_provider_needs_no_agent_change(monkeypatch):
-    from erphero.config import settings
-    from erphero.passport.servicenow import ServiceNowPassportClient
-    from erphero.passport.stub import StubPassportClient
-    provider = settings.passport_provider
-    object.__setattr__(settings, "passport_provider", "stub")
-    assert isinstance(factory.get_passport_client(), StubPassportClient)
-    object.__setattr__(settings, "passport_provider", "servicenow")
-    originals = (settings.servicenow_instance_url, settings.servicenow_passport_verify_path,
-                 provider)
-    object.__setattr__(settings, "servicenow_instance_url", "https://example.service-now.com")
-    object.__setattr__(settings, "servicenow_passport_verify_path", "/api/verify")
-    try:
-        assert isinstance(factory.get_passport_client(), ServiceNowPassportClient)
-    finally:
-        object.__setattr__(settings, "passport_provider", originals[2])
-        object.__setattr__(settings, "servicenow_instance_url", originals[0])
-        object.__setattr__(settings, "servicenow_passport_verify_path", originals[1])
+# --- PDP call plumbing (spec 5.6) -------------------------------------------------------------
+
+import requests  # noqa: E402
+
+from erphero.config import settings  # noqa: E402
+from erphero.passport.fake_http import FakePDPHttp, FakeResponse  # noqa: E402
+from erphero.passport.servicenow import SAMPLE_REQUEST, ServiceNowPassportClient  # noqa: E402
+
+URL, PATH, TOKEN = "https://acme.service-now.com/", "/aict/v1/decide", "tok-secret-123"
+
+
+@pytest.fixture
+def pdp_settings():
+    """Set the PDP-related settings for one test (Settings is frozen, hence object.__setattr__)."""
+    def _set(url=URL, path=PATH, token=TOKEN, timeout=5.0):
+        for name, value in (("servicenow_instance_url", url), ("servicenow_passport_verify_path", path),
+                            ("servicenow_auth_token", token), ("pdp_timeout_seconds", timeout)):
+            object.__setattr__(settings, name, value)
+    originals = {n: getattr(settings, n) for n in ("servicenow_instance_url",
+                 "servicenow_passport_verify_path", "servicenow_auth_token", "pdp_timeout_seconds")}
+    yield _set
+    for name, value in originals.items():
+        object.__setattr__(settings, name, value)
+
+
+class ScriptedHttp:
+    """Test-only fake: returns or raises whatever it was given."""
+
+    def __init__(self, response=None, raises=None):
+        self.response, self.raises, self.calls = response, raises, []
+
+    def post(self, url, *, json, headers, timeout):
+        self.calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
+        if self.raises:
+            raise self.raises
+        return self.response
+
+
+def client_with(http, token=TOKEN, url=URL):
+    return ServiceNowPassportClient(url, PATH, token, http=http, timeout=3)
+
+
+def verify(client):
+    return client.verify(agent_key="invoice.match.agent", scope="invoice.match", passport=SENTINEL)
+
+
+@pytest.mark.parametrize("value", ["STUB", "stub", "Stub"])
+def test_get_pdp_http_returns_the_fake_for_stub(pdp_settings, value):
+    pdp_settings(url=value, token="")
+    assert isinstance(factory.get_pdp_http(), FakePDPHttp)
+
+
+def test_get_pdp_http_returns_requests_for_https(pdp_settings):
+    pdp_settings()
+    assert factory.get_pdp_http() is requests
+
+
+@pytest.mark.parametrize("value", ["", "   ", "http://acme.service-now.com", "acme.service-now.com",
+                                   "htps://typo.example.com", "STUBB"])
+def test_bad_instance_url_fails_closed_with_a_clear_reason(conn, make_run, pdp_settings, value):
+    pdp_settings(url=value)
+    calls, run_id = [], make_run()
+    with pytest.raises(PassportDenied) as excinfo:
+        guarded(calls)(9, run_id)
+    assert calls == []
+    reason = excinfo.value.decision.reason
+    assert excinfo.value.decision.decision_id.startswith("unavailable-")
+    assert "SERVICENOW_INSTANCE_URL" in reason
+    if value.strip():
+        assert value in reason
+
+
+def test_stub_verify_makes_one_post_with_the_sample_body(pdp_settings):
+    pdp_settings(url="STUB", token=TOKEN, timeout=7.5)
+    client = factory.get_passport_client()
+    decision = verify(client)
+    assert decision.allowed and decision.decision_id.startswith("pdp-") and len(decision.decision_id) == 12
+    assert decision.reason == "AICT PDP verdict: admit"
+    (call,) = client._http.calls
+    assert call["url"] == "https://stub.invalid/aict/v1/decide"
+    assert call["json"] == SAMPLE_REQUEST
+    assert call["headers"]["Authorization"] == f"Bearer {TOKEN}"
+    assert call["timeout"] == 7.5
+
+
+def test_real_url_is_joined_with_a_single_slash():
+    http = ScriptedHttp(FakeResponse(200, {"decision": True}))
+    verify(client_with(http))
+    assert http.calls[0]["url"] == "https://acme.service-now.com/aict/v1/decide"
+
+
+def test_decision_id_and_reason_come_from_the_response_when_present():
+    body = {"decision": False, "context": {"aict": {"verdict": "deny", "decision_id": "d-77",
+                                                    "deny_reason": "agent revoked"}}}
+    decision = verify(client_with(ScriptedHttp(FakeResponse(200, body))))
+    assert (decision.allowed, decision.decision_id, decision.reason) == (False, "d-77", "agent revoked")
+    assert decision.raw == body
+
+
+def test_deny_decision_makes_the_decorator_raise_denied(conn, make_run, monkeypatch):
+    client = client_with(ScriptedHttp(FakeResponse(200, {"decision": False})))
+    install(monkeypatch, client)
+    calls, run_id = [], make_run()
+    with pytest.raises(PassportDenied):
+        guarded(calls)(9, run_id)
+    assert calls == []
+
+
+def test_admit_with_constraints_is_treated_as_allowed():
+    body = {"decision": True, "context": {"aict": {"verdict": "admit_with_constraints"}}}
+    assert verify(client_with(ScriptedHttp(FakeResponse(200, body)))).allowed
+
+
+@pytest.mark.parametrize("http", [
+    ScriptedHttp(FakeResponse(500, {"decision": True})),
+    ScriptedHttp(FakeResponse(403, {"decision": True})),
+    ScriptedHttp(raises=requests.Timeout("slow")),
+    ScriptedHttp(raises=requests.ConnectionError("down")),
+    ScriptedHttp(FakeResponse(200, "<html>not json</html>")),
+    ScriptedHttp(FakeResponse(200, {"context": {}})),
+    ScriptedHttp(FakeResponse(200, {"decision": "true"})),
+    ScriptedHttp(FakeResponse(200, ["decision"]))],
+    ids=["5xx", "4xx", "timeout", "connection-error", "non-json", "missing-decision",
+         "non-boolean-decision", "non-object"])
+def test_bad_pdp_outcomes_raise_client_error(http):
+    with pytest.raises(PassportClientError):
+        verify(client_with(http))
+
+
+def test_bad_pdp_outcome_fails_closed_through_the_decorator(conn, make_run, monkeypatch):
+    install(monkeypatch, client_with(ScriptedHttp(raises=requests.Timeout("slow"))))
+    run_id = make_run()
+    with pytest.raises(PassportDenied) as excinfo:
+        guarded([])(9, run_id)
+    assert excinfo.value.decision.decision_id.startswith("unavailable-")
+    assert agents.get_run(conn, run_id)["run_status"] == "denied"
+
+
+def test_real_url_without_a_token_fails_closed(conn, make_run, pdp_settings):
+    pdp_settings(token="")
+    with pytest.raises(PassportClientError, match="SERVICENOW_AUTH_TOKEN"):
+        factory.get_passport_client()
+    with pytest.raises(PassportDenied):
+        guarded([])(9, make_run())
+
+
+def test_stub_without_a_token_is_fine_and_sends_no_auth_header(pdp_settings):
+    pdp_settings(url="STUB", token="")
+    client = factory.get_passport_client()
+    assert verify(client).allowed
+    assert "Authorization" not in client._http.calls[0]["headers"]
+
+
+def test_credential_is_not_in_the_call_log_or_captured_logs(conn, make_run, pdp_settings, caplog):
+    pdp_settings(url="STUB", token=TOKEN)
+    caplog.set_level(logging.DEBUG)
+    client = factory.get_passport_client()
+    client_with_fake = client._http
+    verify(client)
+    assert SENTINEL not in json.dumps(client_with_fake.calls, default=str)
+    assert SENTINEL not in caplog.text
+    assert TOKEN not in caplog.text            # headers (bearer token) are never logged
+    assert any("verdict=admit" in r.getMessage() for r in caplog.records)
