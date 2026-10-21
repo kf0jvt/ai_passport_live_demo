@@ -14,6 +14,11 @@ class PassportDecision:
     reason: str
     evaluated_at: datetime
     raw: dict
+    # The PDP exchange, for display on the run page (spec 5.6.8). Bodies only, never headers.
+    latency_ms: int | None = None
+    endpoint: str | None = None
+    simulated: bool | None = None
+    request: dict | None = None
 
 
 class PassportClient(Protocol):
@@ -24,7 +29,14 @@ class PassportClientError(Exception):
     """The passport service could not give a decision (network, auth, malformed response).
 
     The decorator fails closed: no decision means the agent does not run.
+    The exchange fields are set when the failure happened after a request was sent.
     """
+
+    def __init__(self, message: str = "", *, latency_ms: int | None = None, endpoint: str | None = None,
+                 simulated: bool | None = None, request: dict | None = None):
+        super().__init__(message)
+        self.latency_ms, self.endpoint = latency_ms, endpoint
+        self.simulated, self.request = simulated, request
 
 
 class PassportDenied(Exception):

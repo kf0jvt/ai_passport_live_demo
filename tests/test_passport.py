@@ -332,3 +332,87 @@ def test_credential_is_not_in_the_call_log_or_captured_logs(conn, make_run, pdp_
     assert SENTINEL not in caplog.text
     assert TOKEN not in caplog.text            # headers (bearer token) are never logged
     assert any("verdict=admit" in r.getMessage() for r in caplog.records)
+
+
+# --- Recorded PDP exchange and run page (spec 5.6.8) -----------------------------------------
+
+def run_page(run_id):
+    from app import app
+    return app.test_client().get(f"/agent-runs/{run_id}")
+
+
+def test_allowed_run_records_the_exchange(conn, make_run, pdp_settings):
+    pdp_settings(url="STUB", token="")
+    run_id = make_run()
+    guarded([])(9, run_id)
+    run = agents.get_run(conn, run_id)
+    assert run["passport_simulated"] == 1 and run["passport_endpoint"] == "https://stub.invalid/aict/v1/decide"
+    assert isinstance(run["passport_latency_ms"], int) and run["passport_latency_ms"] >= 0
+    assert json.loads(run["passport_request"]) == SAMPLE_REQUEST
+    assert json.loads(run["passport_response"])["decision"] is True
+
+
+def test_denied_run_records_the_exchange(conn, make_run, monkeypatch):
+    install(monkeypatch, client_with(ScriptedHttp(FakeResponse(200, {"decision": False}))))
+    run_id = make_run()
+    with pytest.raises(PassportDenied):
+        guarded([])(9, run_id)
+    run = agents.get_run(conn, run_id)
+    assert json.loads(run["passport_response"]) == {"decision": False}
+    assert run["passport_simulated"] == 0 and run["passport_request"]
+
+
+def test_failed_call_records_latency_and_request_but_no_response(conn, make_run, monkeypatch):
+    install(monkeypatch, client_with(ScriptedHttp(raises=requests.Timeout("slow"))))
+    run_id = make_run()
+    with pytest.raises(PassportDenied):
+        guarded([])(9, run_id)
+    run = agents.get_run(conn, run_id)
+    assert run["passport_response"] is None and run["passport_request"]
+    assert run["passport_latency_ms"] is not None
+
+
+def test_run_with_no_pdp_call_records_no_exchange(conn, make_run, monkeypatch):
+    install(monkeypatch, FakeClient(allowed=True))        # a client that reports no exchange
+    run_id = make_run()
+    guarded([])(9, run_id)
+    run = agents.get_run(conn, run_id)
+    assert run["passport_request"] is None and run["passport_simulated"] is None
+
+
+def test_run_page_shows_collapsed_request_and_response(conn, make_run, pdp_settings):
+    pdp_settings(url="STUB", token="")
+    run_id = make_run()
+    guarded([])(9, run_id)
+    html = run_page(run_id).get_data(as_text=True)
+    assert "AI Passport validation" in html and "Simulated (STUB)" in html
+    assert html.index("AI Passport validation") < html.index("Reasoning log")
+    assert html.count('<details class="pdp-json">') == 2           # collapsed: no `open` attribute
+    assert "Request JSON" in html and "Response JSON" in html
+    assert "&#34;verdict&#34;: &#34;admit&#34;" in html or '"verdict": "admit"' in html
+
+
+def test_run_page_escapes_the_response(conn, make_run, monkeypatch):
+    body = {"decision": True, "context": {"aict": {"verdict": "<script>alert(1)</script>"}}}
+    install(monkeypatch, client_with(ScriptedHttp(FakeResponse(200, body))))
+    run_id = make_run()
+    guarded([])(9, run_id)
+    html = run_page(run_id).get_data(as_text=True)
+    assert "<script>alert(1)</script>" not in html
+
+
+def test_exchange_columns_never_hold_the_credential_or_token(conn, make_run, pdp_settings):
+    pdp_settings(url="STUB", token=TOKEN)
+    run_id = make_run()
+    guarded([])(9, run_id)
+    run = agents.get_run(conn, run_id)
+    stored = " ".join(str(run[c]) for c in ("passport_request", "passport_response", "passport_endpoint"))
+    assert SENTINEL not in stored and TOKEN not in stored
+    assert SENTINEL not in run_page(run_id).get_data(as_text=True)
+
+
+def test_run_page_without_an_exchange_has_no_section(conn, make_run, monkeypatch):
+    install(monkeypatch, FakeClient(allowed=True))
+    run_id = make_run()
+    guarded([])(9, run_id)
+    assert "AI Passport validation" not in run_page(run_id).get_data(as_text=True)

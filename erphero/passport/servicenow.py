@@ -8,6 +8,7 @@ Error contract: any transport, auth or parsing failure raises PassportClientErro
 decorator fails closed. A well-formed refusal is NOT an error; it is a PassportDecision(allowed=False).
 """
 import logging
+import time
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -91,19 +92,21 @@ class ServiceNowPassportClient:
             headers["Authorization"] = f"Bearer {self._auth_token}"
         # Never log headers (bearer token) or the passport.
         log.debug("AICT PDP request body: %s", SAMPLE_REQUEST)
+        started = time.monotonic()
         try:
             response = self._http.post(self._url, json=SAMPLE_REQUEST, headers=headers,
                                        timeout=self._timeout)
         except requests.RequestException as exc:
-            raise PassportClientError(f"PDP request failed: {type(exc).__name__}") from exc
+            raise self._error(f"PDP request failed: {type(exc).__name__}", started) from exc
+        latency_ms = round((time.monotonic() - started) * 1000)
         if not 200 <= response.status_code < 300:
-            raise PassportClientError(f"PDP returned HTTP {response.status_code}")
+            raise self._error(f"PDP returned HTTP {response.status_code}", started)
         try:
             body = response.json()
         except ValueError as exc:
-            raise PassportClientError("PDP response was not valid JSON") from exc
+            raise self._error("PDP response was not valid JSON", started) from exc
         if not isinstance(body, dict) or not isinstance(body.get("decision"), bool):
-            raise PassportClientError("PDP response had no boolean 'decision'")
+            raise self._error("PDP response had no boolean 'decision'", started)
 
         context = body.get("context")
         aict = context.get("aict") if isinstance(context, dict) else None
@@ -115,4 +118,10 @@ class ServiceNowPassportClient:
                  self._url, self._simulated, verdict, decision_id)
         return PassportDecision(
             allowed=body["decision"], decision_id=str(decision_id), reason=str(reason),
-            evaluated_at=datetime.now(timezone.utc), raw=body)
+            evaluated_at=datetime.now(timezone.utc), raw=body, latency_ms=latency_ms,
+            endpoint=self._url, simulated=self._simulated, request=SAMPLE_REQUEST)
+
+    def _error(self, message: str, started: float) -> PassportClientError:
+        return PassportClientError(
+            message, latency_ms=round((time.monotonic() - started) * 1000), endpoint=self._url,
+            simulated=self._simulated, request=SAMPLE_REQUEST)

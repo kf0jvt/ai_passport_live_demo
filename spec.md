@@ -372,6 +372,11 @@ authorization.** Denied runs are the audit evidence the demo points at after rev
 | `passport_outcome` | TEXT | `allowed` \| `denied` |
 | `passport_decision_id` | TEXT | Returned by the passport service |
 | `passport_reason` | TEXT | Returned by the passport service |
+| `passport_latency_ms` | INTEGER | Time from sending the PDP request to receiving the response. Nullable (no call was made) |
+| `passport_simulated` | INTEGER | `1` if the PDP call went through `FakePDPHttp` (`STUB`), `0` if live. Nullable |
+| `passport_endpoint` | TEXT | The URL POSTed to. Nullable |
+| `passport_request` | TEXT | JSON body sent to the PDP. Nullable. Never contains headers or the passport |
+| `passport_response` | TEXT | JSON body the PDP returned. Nullable (null when the call failed before a response was parsed) |
 | `run_status` | TEXT | `pending` \| `running` \| `succeeded` \| `failed` \| `denied` |
 | `model` | TEXT | e.g. `openai/gpt-6-luna` |
 | `started_at` / `finished_at` | TEXT | |
@@ -779,6 +784,26 @@ is `STUB`, case-insensitive). `requests` is added to `requirements.txt`.
   body and a missing `decision`. Each produces the mapped outcome.
 - The passport credential does not appear in the fake's call log or in captured log output.
 - Missing `SERVICENOW_AUTH_TOKEN` with a real URL fails closed. Missing token with `STUB` is fine.
+
+#### 5.6.8 Recording the exchange and showing it on the run page
+
+Each run records the PDP exchange so the presenter can show it.
+
+- `ServiceNowPassportClient.verify` measures the latency around the `post()` call and puts
+  `latency_ms`, `endpoint`, `simulated` and the `request` body on the `PassportDecision`. When it
+  raises `PassportClientError` after sending, the same values ride on the exception, so a failed call
+  still shows how long it took and what was sent.
+- The decorator copies them onto the `agent_runs` row (§3.13) for allowed, denied and fail-closed
+  outcomes alike. This is additive: allow, deny and fail-closed behaviour do not change.
+- Only the request and response **bodies** are stored. Never headers, and never the passport (§5.2).
+- The run detail page (`/agent-runs/<id>`) has an **AI Passport validation** card **above the
+  Reasoning log**. It shows the outcome, decision ID and reason, the response time in ms, and a mode
+  badge: `Simulated (STUB)` or `Live: <host>`.
+- Under it are two collapsible blocks, **Request JSON** and **Response JSON**, **collapsed by
+  default** (`<details>`, no JavaScript). The presenter expands them on demand. The JSON is
+  pretty-printed and HTML-escaped. If there is no response (the call failed), the Response block
+  says so and the failure reason is shown on the card instead.
+- The live run panel on record pages is unchanged.
 
 ---
 

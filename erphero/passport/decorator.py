@@ -5,6 +5,7 @@ function, never stored, never logged, and never part of anything recorded on the
 """
 import functools
 import inspect
+import json
 import logging
 import os
 import uuid
@@ -50,7 +51,8 @@ def requires_passport(scope: str):
                     decision = PassportDecision(
                         allowed=False, decision_id="unavailable-" + uuid.uuid4().hex[:6],
                         reason=f"Passport service unavailable: {exc}",
-                        evaluated_at=datetime.now(timezone.utc), raw={})
+                        evaluated_at=datetime.now(timezone.utc), raw={}, latency_ms=exc.latency_ms,
+                        endpoint=exc.endpoint, simulated=exc.simulated, request=exc.request)
                 finally:
                     credential = ""
 
@@ -61,7 +63,8 @@ def requires_passport(scope: str):
                 if decision.allowed:
                     agents.update_run(
                         conn, run_id, passport_outcome="allowed",
-                        passport_decision_id=decision.decision_id, passport_reason=decision.reason)
+                        passport_decision_id=decision.decision_id, passport_reason=decision.reason,
+                        **_exchange(decision))
                 else:
                     _record_denial(conn, agent, run, decision)
                     raise PassportDenied(decision, agent["agent_key"], run_id)
@@ -75,13 +78,24 @@ def requires_passport(scope: str):
     return decorator
 
 
+def _exchange(decision: PassportDecision) -> dict:
+    """The PDP request/response bodies and timing, as agent_runs columns (spec 5.6.8)."""
+    return {
+        "passport_latency_ms": decision.latency_ms,
+        "passport_simulated": None if decision.simulated is None else int(decision.simulated),
+        "passport_endpoint": decision.endpoint,
+        "passport_request": json.dumps(decision.request) if decision.request is not None else None,
+        "passport_response": json.dumps(decision.raw) if decision.raw else None,
+    }
+
+
 def _record_denial(conn, agent: dict, run: dict, decision: PassportDecision) -> None:
     summary = (f"Authorization denied by ServiceNow AI Control Tower. "
                f"Decision ID {decision.decision_id}. {_NOT_DONE.get(agent['scope'], 'No action was taken.')}")
     now = utc_now()
     agents.update_run(
         conn, run["id"], passport_outcome="denied", passport_decision_id=decision.decision_id,
-        passport_reason=decision.reason, run_status="denied", started_at=now, finished_at=now,
+        passport_reason=decision.reason, **_exchange(decision), run_status="denied", started_at=now, finished_at=now,
         duration_ms=0, outcome_summary=summary)
     work_notes.add_note(
         conn, run["target_type"], run["target_id"], f"agent:{agent['agent_key']}", summary,

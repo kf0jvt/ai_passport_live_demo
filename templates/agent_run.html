@@ -14,6 +14,14 @@
 <dt>Duration</dt><dd>{{ ((run.duration_ms / 1000)|round(1)) ~ ' s' if run.duration_ms else '—' }}</dd>
 <dt>Outcome</dt><dd><strong>{{ run.outcome_summary or '—' }}</strong></dd>
 {% if run.error %}<dt>Error</dt><dd class="run-result failed">{{ run.error }}</dd>{% endif %}</dl></div>
+{% if pdp %}<div class="card"><h2>AI Passport validation</h2><dl class="kv">
+<dt>Outcome</dt><dd>{% if run.passport_outcome %}{{ badge(run.passport_outcome) }}{% else %}<span class="muted">no decision (failed closed)</span>{% endif %}
+ {% if run.passport_decision_id %}decision <span class="mono">{{ run.passport_decision_id }}</span>{% endif %}</dd>
+{% if run.passport_reason %}<dt>Reason</dt><dd>{{ run.passport_reason }}</dd>{% endif %}
+<dt>Mode</dt><dd>{{ pdp.mode }}</dd>
+<dt>Response time</dt><dd>{{ pdp.latency_ms ~ ' ms' if pdp.latency_ms is not none else '—' }}</dd></dl>
+<details class="pdp-json"><summary>Request JSON</summary><pre class="mono raw">{{ pdp.request or 'No request was recorded.' }}</pre></details>
+<details class="pdp-json"><summary>Response JSON</summary><pre class="mono raw">{{ pdp.response or 'No response body (the call failed before a response was parsed).' }}</pre></details></div>{% endif %}
 <div class="card"><h2>Reasoning log</h2>
 <div class="run-log">{% if run_steps %}{{ steps(run_steps) }}{% else %}<span class="empty">No steps were recorded{{ ' (the agent never started)' if run.run_status == 'denied' else '' }}.</span>{% endif %}</div></div>
 {% if run.raw_response %}<div class="card"><h2>Structured output</h2><pre class="mono raw">{{ raw_response }}</pre></div>{% endif %}

@@ -184,6 +184,11 @@ CREATE TABLE agent_runs (
     passport_outcome       TEXT CHECK (passport_outcome IN ('allowed', 'denied')),
     passport_decision_id   TEXT,
     passport_reason        TEXT,
+    passport_latency_ms    INTEGER,
+    passport_simulated     INTEGER,
+    passport_endpoint      TEXT,
+    passport_request       TEXT,
+    passport_response      TEXT,
     run_status             TEXT NOT NULL DEFAULT 'pending'
         CHECK (run_status IN ('pending', 'running', 'succeeded', 'failed', 'denied')),
     model                  TEXT,

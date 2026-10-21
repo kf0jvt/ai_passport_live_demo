@@ -73,7 +73,9 @@ def has_active_run(conn, target_type: str, target_id: int) -> bool:
 
 # Columns a run update may touch; guards the dynamic SQL below.
 _RUN_COLUMNS = {
-    "passport_outcome", "passport_decision_id", "passport_reason", "run_status", "model",
+    "passport_outcome", "passport_decision_id", "passport_reason", "passport_latency_ms",
+    "passport_simulated", "passport_endpoint", "passport_request", "passport_response",
+    "run_status", "model",
     "started_at", "finished_at", "duration_ms", "outcome_summary", "reasoning_log",
     "raw_response", "error",
 }

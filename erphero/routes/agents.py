@@ -1,5 +1,6 @@
 """Agent registry, run history, and the run trigger / status API (spec 4.7)."""
 import json
+from urllib.parse import urlparse
 
 from flask import Blueprint, jsonify, render_template, url_for
 
@@ -33,10 +34,29 @@ def run_detail(run_id):
     target_url = (url_for("invoices.detail", record_id=run["target_id"])
                   if run["target_type"] == "invoice" else None)
     return render_template(
-        "agent_run.html", run=run, run_steps=json.loads(run["reasoning_log"] or "[]"),
+        "agent_run.html", run=run, pdp=_pdp_exchange(run), run_steps=json.loads(run["reasoning_log"] or "[]"),
         raw_response=raw, target_url=target_url,
         target_label=f"{run['target_type'].replace('_', ' ')} #{run['target_id']}",
         triggered_by=users.get_user(conn, run["triggered_by_user_id"]))
+
+
+def _pdp_exchange(run) -> dict | None:
+    """Pretty-printed PDP request/response and a mode label for the run page, or None if no call was made."""
+    if run["passport_request"] is None and run["passport_response"] is None:
+        return None
+
+    def pretty(text):
+        try:
+            return json.dumps(json.loads(text), indent=2) if text else None
+        except ValueError:
+            return text
+
+    if run["passport_simulated"]:
+        mode = "Simulated (STUB)"
+    else:
+        mode = "Live: " + (urlparse(run["passport_endpoint"] or "").hostname or "unknown")
+    return {"mode": mode, "latency_ms": run["passport_latency_ms"],
+            "request": pretty(run["passport_request"]), "response": pretty(run["passport_response"])}
 
 
 @bp.route("/api/agents/<agent_key>/run/<int:target_id>", methods=["POST"])
