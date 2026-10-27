@@ -524,8 +524,12 @@ Agent runs take several seconds, so they do not block the request.
 2. `POST /api/agents/<agent_key>/run/<target_id>` creates an `agent_runs` row with `run_status = pending` and
    returns the `run_id` immediately.
 3. A `threading.Thread` executes the agent, writing progress into `reasoning_log` as it goes.
-4. The browser polls `GET /api/agent_runs/<run_id>` once per second and renders the reasoning log
-   into a run panel on the page, then the final outcome.
+4. The browser polls `GET /api/agent_runs/<run_id>` once per second and updates a run panel on the
+   page. The panel's title line (agent, run number, status), the one-line facts and the final
+   outcome are always visible, so the presenter can see the agent is running. The reasoning log
+   lives in a collapsible `<details>` block that is **collapsed by default**, including when a new
+   run starts. The presenter expands it on demand. It keeps updating while collapsed, and there is
+   no separate show/hide button.
 5. The page's record data refreshes when the run reaches a terminal state.
 
 Only one run per target record at a time; the button is disabled while a run for that record is

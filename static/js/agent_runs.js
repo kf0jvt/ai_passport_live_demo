@@ -10,15 +10,9 @@ document.addEventListener("DOMContentLoaded", function () {
   var meta = document.getElementById("run-meta");
   var result = document.getElementById("run-result");
 
-  // Collapse or expand the log and result; the title line stays so the run is still identifiable.
-  var body = document.getElementById("run-body");
-  var toggle = document.getElementById("run-toggle");
-  function setCollapsed(collapsed) {
-    body.hidden = collapsed;
-    toggle.textContent = collapsed ? "Show details" : "Hide details";
-    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-  }
-  toggle.addEventListener("click", function () { setCollapsed(!body.hidden); });
+  // The reasoning log sits in a <details> that is collapsed by default; the title, facts and
+  // result stay visible so the run is always identifiable.
+  var details = document.getElementById("run-details");
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -82,7 +76,7 @@ document.addEventListener("DOMContentLoaded", function () {
     button.addEventListener("click", function () {
       buttons.forEach(function (b) { b.disabled = true; });  // one run per record at a time
       panel.hidden = false;
-      setCollapsed(false);  // a new run always opens expanded
+      details.open = false;  // a new run starts collapsed
       link.textContent = "Starting…";
       link.removeAttribute("href");
       meta.textContent = "";

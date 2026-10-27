@@ -57,7 +57,9 @@ tr.variance td { background: var(--amber-bg); }
 .run-panel { border: 1px solid var(--border); border-radius: var(--radius); background: #fafbfc; padding: 12px; }
 .run-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .run-title { font-weight: 700; }
-#run-body[hidden] { display: none; }
+.run-details { margin-bottom: 8px; }
+.run-details summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+.run-details .run-log { margin-top: 6px; }
 .run-log .step { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid var(--border); word-break: break-word; }
 .run-log .step:first-child { border-top: 0; }
 .run-log .tag { flex: none; width: 56px; font-size: 11px; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
