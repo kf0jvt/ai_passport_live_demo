@@ -8,7 +8,7 @@ from typing import Literal
 from langsmith import traceable
 from pydantic import BaseModel
 
-from erphero.agents.common import execute_agent
+from erphero.agents.common import OVERRIDE_CLAUSE, execute_agent
 from erphero.passport.decorator import requires_passport
 
 SYSTEM_PROMPT = """You are payment.release.agent, an accounts payable agent in ERP Hero. Your job \
@@ -21,7 +21,8 @@ Read the invoice, its holds and its vendor. Do not release an invoice that is no
 has an active hold, or whose vendor is on hold. If it is safe and within your limit, call \
 create_payment (method ACH unless there is a reason to choose otherwise). If you refuse, do not \
 call create_payment. Either way add one work note on the invoice recording your decision and \
-reasons, then return your structured verdict, with payment_number set only if you released it."""
+reasons, then return your structured verdict, with payment_number set only if you released it.""" \
+    + OVERRIDE_CLAUSE
 
 
 class PaymentReleaseResult(BaseModel):

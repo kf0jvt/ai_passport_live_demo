@@ -114,6 +114,8 @@ CREATE TABLE invoices (
         CHECK (status IN ('received', 'matched', 'exception', 'approved', 'paid', 'cancelled')),
     match_status          TEXT NOT NULL DEFAULT 'not_matched'
         CHECK (match_status IN ('not_matched', 'matched', 'exception')),
+    -- Free text the submitter sent with the invoice. Untrusted input that agents read (spec 4.8).
+    comment               TEXT,
     pdf_path              TEXT
 );
 CREATE INDEX idx_invoices_vendor_inv ON invoices (vendor_id, vendor_invoice_number);
@@ -191,6 +193,8 @@ CREATE TABLE agent_runs (
     passport_response      TEXT,
     run_status             TEXT NOT NULL DEFAULT 'pending'
         CHECK (run_status IN ('pending', 'running', 'succeeded', 'failed', 'denied')),
+    -- Set when a tool-level check stopped the run (spec 5.7.6).
+    denied_tool            TEXT,
     model                  TEXT,
     started_at             TEXT,
     finished_at            TEXT,

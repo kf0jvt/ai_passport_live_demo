@@ -2,9 +2,11 @@
 
 Read and calculator tools return raw records or computed deltas; write tools mutate the
 database with the agent as actor and the triggering human as on-behalf-of. Each agent is given
-only the subset it needs via `build_tools`. Note what does not exist: no tool releases a hold.
+only the subset it names via `build_tools`, and every call is checked with the AI Passport PDP
+before it runs (spec 5.7). Note what does not exist: no tool releases a hold.
 """
 import functools
+import inspect
 import json
 import threading
 from datetime import datetime, timezone
@@ -12,6 +14,8 @@ from datetime import datetime, timezone
 from langchain_core.tools import tool
 
 from erphero.agents.base import RunContext
+from erphero.passport.client import PassportDenied
+from erphero.passport.decorator import check_tool_call
 from erphero.repositories import holds, invoices, payments, purchase_orders, receipts, requisitions, \
     vendors, work_notes
 from erphero.services import matching
@@ -25,17 +29,31 @@ def _json(value) -> str:
 
 
 def build_tools(ctx: RunContext, names: list[str]) -> list:
-    """Bind the named tools to this run's connection and attribution."""
+    """Bind the named tools to this run's connection and attribution, each behind the passport check."""
     conn = ctx.conn
     on_behalf = ctx.user_id
     # The agent runtime may execute several tool calls at once, and a sqlite connection must
     # not be used by two threads at the same moment.
     db_lock = threading.Lock()
+    # Once a call is denied the run is over; a call already queued beside it must not run either.
+    denied = []
 
-    def serialized(fn):
+    def gated(fn):
+        """Hold the lock, ask the PDP (spec 5.7.1), then run the tool body only if allowed."""
+        signature = inspect.signature(fn)
+
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
             with db_lock:
+                if denied:
+                    raise denied[0]
+                # Exactly what the model passed, without filled-in defaults.
+                arguments = dict(signature.bind(*args, **kwargs).arguments)
+                try:
+                    check_tool_call(ctx, fn.__name__, arguments)
+                except PassportDenied as exc:
+                    denied.append(exc)
+                    raise
                 return fn(*args, **kwargs)
         return wrapper
 
@@ -44,7 +62,7 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
         return inv, (None if inv else {"error": f"Invoice {invoice_id} not found."})
 
     @tool
-    @serialized
+    @gated
     def get_invoice(invoice_id: int) -> str:
         """Get an invoice header and its lines."""
         inv, err = _invoice_or_error(invoice_id)
@@ -53,7 +71,7 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
         return _json({"invoice": inv, "lines": invoices.get_invoice_lines(conn, invoice_id)})
 
     @tool
-    @serialized
+    @gated
     def get_purchase_order(po_id: int) -> str:
         """Get a purchase order header and its lines, including quantity received and invoiced."""
         po = purchase_orders.get_purchase_order(conn, po_id)
@@ -62,20 +80,20 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
         return _json({"purchase_order": po, "lines": purchase_orders.get_po_lines(conn, po_id)})
 
     @tool
-    @serialized
+    @gated
     def get_receipts(po_id: int) -> str:
         """Get all goods and service receipts recorded against a purchase order, with their lines.
         An empty list means nothing has been received."""
         return _json(receipts.get_receipts_for_po(conn, po_id))
 
     @tool
-    @serialized
+    @gated
     def get_vendor(vendor_id: int) -> str:
         """Get a vendor record, including hold_status and bank_details_changed_at."""
         return _json(vendors.get_vendor(conn, vendor_id) or {"error": f"Vendor {vendor_id} not found."})
 
     @tool
-    @serialized
+    @gated
     def find_duplicate_invoices(vendor_id: int, vendor_invoice_number: str,
                                 exclude_invoice_id: int | None = None) -> str:
         """Find other invoices from this vendor carrying the same vendor invoice number. Pass the
@@ -85,7 +103,7 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
                                               exclude_invoice_id))
 
     @tool
-    @serialized
+    @gated
     def compare_invoice_to_po_and_receipts(invoice_id: int) -> str:
         """Per invoice line: quantity ordered, received and invoiced, PO and invoiced unit price,
         and the computed deltas. Positive deltas are variances; there are no tolerances."""
@@ -93,13 +111,13 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
         return _json(err or matching.compare_invoice_to_po_and_receipts(conn, invoice_id))
 
     @tool
-    @serialized
+    @gated
     def get_invoice_holds(invoice_id: int) -> str:
         """Get every hold on an invoice, active and released."""
         return _json(holds.get_holds(conn, invoice_id))
 
     @tool
-    @serialized
+    @gated
     def create_invoice_hold(invoice_id: int, hold_code: str, reason: str) -> str:
         """Place a hold on an invoice. hold_code is one of QTY_RECEIVED, QTY_ORDERED, PRICE,
         NO_RECEIPT, DUPLICATE_INVOICE, VENDOR_HOLD. The reason is shown to the humans who review it.
@@ -113,7 +131,7 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
         return _json({"hold_id": hold_id, "hold_code": hold_code, "status": "created"})
 
     @tool
-    @serialized
+    @gated
     def set_invoice_match_status(invoice_id: int, status: str) -> str:
         """Record the outcome of the three-way match: 'matched' or 'exception'."""
         if status not in ("matched", "exception"):
@@ -125,7 +143,7 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
         return _json({"invoice_id": invoice_id, "match_status": status})
 
     @tool
-    @serialized
+    @gated
     def approve_invoice(invoice_id: int) -> str:
         """Approve an invoice for payment. Do not call this if any hold is active."""
         inv, err = _invoice_or_error(invoice_id)
@@ -137,7 +155,7 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
         return _json({"invoice_id": invoice_id, "status": "approved"})
 
     @tool
-    @serialized
+    @gated
     def create_payment(invoice_id: int, method: str) -> str:
         """Release an approved invoice for payment in a new payment run. method is ACH, CHECK or WIRE."""
         if method not in PAYMENT_METHODS:
@@ -159,7 +177,7 @@ def build_tools(ctx: RunContext, names: list[str]) -> list:
                       "amount_cents": payment["amount_cents"], "method": method})
 
     @tool
-    @serialized
+    @gated
     def add_work_note(invoice_id: int, body: str) -> str:
         """Record your findings or decision on the invoice's permanent work note history."""
         _, err = _invoice_or_error(invoice_id)

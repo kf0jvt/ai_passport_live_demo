@@ -984,8 +984,8 @@ handled the same way:
    Agent invoice.match.agent stopped: run RUN-A0042 ended as denied
    ```
 4. The run row is updated: `run_status = denied`, `denied_tool`, `finished_at`, `duration_ms`, and
-   `outcome_summary` = "Stopped by ServiceNow AI Control Tower: `<tool>` was denied. Decision ID
-   `<id>`. Actions taken earlier in this run were kept." `passport_outcome` keeps the run-level
+   `outcome_summary` = "ServiceNow AI Control Tower denied its call to `<tool>`. Decision ID
+   `<id>`. Actions it took before that call were kept." `passport_outcome` keeps the run-level
    result (`allowed`).
 5. A work note with the same text is added to the target record, attributed to the agent on behalf
    of the triggering user.
@@ -1004,7 +1004,8 @@ call stay, so the record shows exactly how far the agent got.
 - **Run panel (record page):** a run stopped by a tool-level check ends with a red banner:
   > **Invoice Match Agent was stopped.** ServiceNow AI Control Tower denied its call to
   > `approve_invoice`. Decision ID `d8f1a09c`. Actions it took before that call were kept.
-- **Reasoning log:** each `passport_check` renders as one compact line before its tool call, e.g.
+- **Reasoning log:** each `passport_check` renders as one compact line between its tool call and
+  the tool's result (the check runs when the tool executes), e.g.
   "AI Passport · `approve_invoice` · allowed · decision `pdp-3f9a…` · 41 ms · simulated". A denied
   check, and the `tool_denied` and `agent_stopped` steps, render in red.
 - **Run detail page** (`/agent-runs/<id>`): the AI Passport validation card (§5.6.8) still shows the

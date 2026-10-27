@@ -75,7 +75,7 @@ def has_active_run(conn, target_type: str, target_id: int) -> bool:
 _RUN_COLUMNS = {
     "passport_outcome", "passport_decision_id", "passport_reason", "passport_latency_ms",
     "passport_simulated", "passport_endpoint", "passport_request", "passport_response",
-    "run_status", "model",
+    "run_status", "denied_tool", "model",
     "started_at", "finished_at", "duration_ms", "outcome_summary", "reasoning_log",
     "raw_response", "error",
 }

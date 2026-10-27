@@ -33,6 +33,21 @@ document.addEventListener("DOMContentLoaded", function () {
     } else if (step.kind === "verdict") {
       row.appendChild(el("span", "tag", "verdict"));
       row.appendChild(el("span", "mono", JSON.stringify(step.output)));
+    } else if (step.kind === "passport_check") {
+      // One AI Passport check before each tool call (spec 5.7.7).
+      if (step.outcome !== "allowed") { row.className += " denied"; }
+      var text = "AI Passport · " + step.tool + " · " + step.outcome + " · decision " + step.decision_id;
+      if (step.latency_ms !== null && step.latency_ms !== undefined) { text += " · " + step.latency_ms + " ms"; }
+      if (step.simulated) { text += " · simulated"; }
+      row.appendChild(el("span", "tag", "passport"));
+      row.appendChild(el("span", "mono", text));
+    } else if (step.kind === "tool_denied") {
+      row.appendChild(el("span", "tag", "denied"));
+      row.appendChild(el("span", "mono", "AI Control Tower denied " + step.tool + "(" +
+        JSON.stringify(step.arguments) + ") · decision " + step.decision_id + " · " + step.reason));
+    } else if (step.kind === "agent_stopped") {
+      row.appendChild(el("span", "tag", "stopped"));
+      row.appendChild(el("span", "", step.text || ""));
     } else {
       row.appendChild(el("span", "tag", step.kind === "narration" ? "agent" : step.kind));
       row.appendChild(el("span", "", step.text || ""));
