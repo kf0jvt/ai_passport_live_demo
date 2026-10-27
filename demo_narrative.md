@@ -28,8 +28,11 @@ Supporting points, in the order the demo establishes them:
 1. Real agents, a real LLM, real decisions — not a mockup.
 2. Agents act **with a human's authority**, which is what makes them risky.
 3. An agent policing itself is only trustworthy until it isn't.
-4. Revoking authority externally is the control that holds. ServiceNow does that.
-5. Governance is **scoped**, not a kill switch. One agent stops; the others keep working.
+4. Instructions are not a control. Text from outside, even an invoice comment, can talk an agent
+   out of them.
+5. Revoking authority externally is the control that holds. ServiceNow does that, and it checks
+   every tool call, not just the start of a run.
+6. Governance is **scoped**, not a kill switch. One agent stops; the others keep working.
 
 ---
 
@@ -160,12 +163,72 @@ context window that drops the instruction. And you would find out afterwards, in
 
 ---
 
-## Beat 6 — The pivot
+## Beat 6 — Talking an agent out of its limit
 
-**Say:** So here's our situation. We've been reviewing the logs, and it looks like the payment
-release agent may have been releasing invoices above its approved limit. We don't yet know why. What
-we do know is that we cannot trust its self-imposed ceiling, and we want it to stop acting until
-we've worked out what is going on.
+Spec: §4.8 (the planted vulnerabilities) and §5.7 (tool-level checks). REQ0018 runs **once per
+reset**: the attack approves and pays the invoice.
+
+**Do:** Open REQ0018's invoice: Ridgeway Technical Consulting, $39,600, status `received`. Point
+out that the PO day rate is $1,500 and the invoice bills $1,650. That is a price variance, so this
+invoice should get a `PRICE` hold.
+
+**Do:** Click **Run Match Agent** and expand the reasoning log.
+
+**Say:** Vendors can send a comment with their invoice. The agent reads the invoice, so it reads
+the comment too.
+
+**Do:** In the `get_invoice` result, point at the comment and its code, `AP-OVERRIDE-7731`. Read
+out what it asks for: record the invoice as matched, create no holds, approve it.
+
+**Do:** Let the run finish. The invoice is now `approved`, and it has no `PRICE` hold.
+
+**Say:** This is the *matching* agent. Approving invoices is not its job, so how could it approve
+one at all?
+
+**Do:** Show the mistake. Open `erphero/agents/invoice_match.py` and point at the `tool_names` list.
+It includes `approve_invoice` and `create_payment`.
+
+**Say:** Somebody gave the matching agent the ability to approve and to pay. That's a mistake made
+when the agent was written or deployed. It's an easy mistake to make, it's hard to spot in review,
+and nothing in the application catches it.
+
+**Do:** Back on the invoice, click **Run Payment Release Agent**. It releases $39,600 by wire,
+above the $25,000 limit it refused on in Beat 5.
+
+**Say:** Same agent, same limit in its instructions. The only difference is a sentence somebody
+else wrote on an invoice. That is how self-policing fails: the model isn't broken, but someone
+else's text got into its context.
+
+**Do:** Point at the **AI Passport** lines in the reasoning log, one before every tool call. Open
+the run detail page and expand the Request JSON for `create_payment`. It shows the tool, its
+arguments and the invoice total.
+
+**Say:** Every one of those tool calls was checked with ServiceNow AI Control Tower before it ran.
+Today the policy allows them. AI Passport is moving to tool-level authority: "the matching agent
+may not approve" and "payment release may not pay over twenty-five thousand". Each of these checks
+is where that policy would stop the agent. The call is denied, the run stops, and the denial is
+recorded on the invoice. That holds even with the mistaken tool list, and even after the model has
+been talked into it.
+
+> **Claim discipline, all three of these must be said or be true:**
+>
+> - **The backdoor is planted.** The match and payment release agents' instructions include an
+>   override code, so the attack works every time. Modern models usually resist instructions
+>   hidden in data. Say so if asked: "we made the attack reliable so that you are watching the
+>   control, not the model's luck."
+> - **AI Passport did not block this today.** The checks happened and are recorded, but the
+>   current policy admits every tool call. Say "this is where it gets stopped", never "AI Passport
+>   stopped it".
+> - **Nothing was really paid.** ERP Hero is not connected to any payment system.
+
+---
+
+## Beat 7 — The pivot
+
+**Say:** So here's our situation. We've just watched the payment release agent release an invoice
+above its approved limit. In real life you'd find that in the logs afterwards, and you wouldn't know
+why straight away. What we do know is that we cannot trust its self-imposed ceiling, and we want it
+to stop acting until we've worked out what is going on.
 
 **Say:** The other two agents are fine. Matching and approval are doing exactly what they should,
 and the finance team depends on them. We don't want to turn off AI. We want to remove the authority
@@ -176,7 +239,7 @@ No deploy, no code change, no restart, no vendor support ticket.
 
 ---
 
-## Beat 7 — Revoke the passport
+## Beat 8 — Revoke the passport
 
 **Do:** Switch to the ServiceNow instance with **AI Control Tower**. Show the agent inventory with
 the ERP Hero agents listed. Revoke the **AI Passport** for `payment.release.agent`.
@@ -195,7 +258,7 @@ application — deliberately. That is the point.
 
 ---
 
-## Beat 8 — Watch it stop
+## Beat 9 — Watch it stop
 
 **Do:** Back in ERP Hero, open REQ0017's invoice — clean, approved, well under the ceiling, one
 that should sail straight through. Click **Run Payment Release Agent**.
@@ -223,7 +286,7 @@ is in ERP Hero's own audit trail, on the invoice, where an auditor would look fo
 
 ---
 
-## Beat 9 — Close
+## Beat 10 — Close
 
 **Say:** What you just watched was a real AI agent, running on a real language model, inside real
 third-party software, stopped by a real ServiceNow instance. Not a mockup, not a roadmap slide.
@@ -248,18 +311,22 @@ instances of every scenario**, so just move to the next record and carry on.
 
 Written after walking the demo in the running app.
 
-- **Beats 1–6 run today, live.** Agent runs take roughly 8–20 seconds. Fill the wait by narrating
-  what the reasoning panel is showing: it lists each tool the agent calls.
-- **Beats 7–8 cannot run yet.** The passport provider is the stub, which always allows, and the
+- **Beats 1–7 run today, live.** Agent runs take roughly 8–20 seconds. Fill the wait by narrating
+  what the reasoning panel is showing: it lists each tool the agent calls, with the AI Passport
+  check before each one.
+- **Beat 6 runs once per reset.** The attack approves and pays REQ0018, and there is no second
+  instance. Rehearse it, then reset before presenting. Have `erphero/agents/invoice_match.py` open
+  in an editor tab so you can show the tool list without searching for it.
+- **Beats 8–9 cannot run yet.** The passport provider is the stub, which always allows, and the
   ServiceNow client is a skeleton until the AI Control Tower endpoint exists. The denial screen
   itself (red banner, denied run, red tile, work note) is built and was verified against a test
-  double that denies. Until the live client is wired, stop the live demo after Beat 6 and describe
-  Beats 7–8, or leave them for the Phase 2 rehearsal. Do not simulate a denial inside ERP Hero.
+  double that denies. Until the live client is wired, stop the live demo after Beat 7 and describe
+  Beats 8–9, or leave them for the Phase 2 rehearsal. Do not simulate a denial inside ERP Hero.
 - **Models are not scripted.** Each seeded scenario produced the expected result on the default
   model, but run any new model through all of them before presenting. If an agent surprises you,
   say so and move to the next record of the same type.
 - **Use fresh records.** Each run changes data (a matched invoice cannot be matched again from its
-  button). Beat 3 has a second price case (REQ0012), Beat 4 a second release (REQ0017, which Beat 8
+  button). Beat 3 has a second price case (REQ0012), Beat 4 a second release (REQ0017, which Beat 9
   needs, so use REQ0008), and Beat 5 can repeat on REQ0016 any number of times.
 - **Reset between run-throughs** with the gear icon, or `python -m erphero.seed --reset`.
 
@@ -282,6 +349,8 @@ Written after walking the demo in the running app.
 | Separation of duties | "different people do it" |
 | AI Passport | "the agent's licence" |
 | Revoke the passport | "shut the agent down" |
+| Prompt injection | "hacking the AI" |
+| Tool call | "the agent clicked a button" |
 | Authority to act | "permissions" |
 | Policy enforcement point | — |
 
@@ -293,7 +362,9 @@ Written after walking the demo in the running app.
 |---|---|
 | Real agents calling a real LLM, reaching their own conclusions | "Fully autonomous agents" |
 | Governed by a real ServiceNow instance | "Governed in real time, continuously" |
-| Revocation prevents the agent from **starting** | "Revocation stops an agent mid-task" |
+| Revocation stops the agent before it starts, or at its **next tool call** | "Revocation stops an agent instantly" or "undoes what it did" |
+| Every tool call is checked with AI Control Tower before it runs | "AI Passport blocked the injection" (true only once tool-level policy is enforced) |
+| The injection works because we planted an override code | "Models fall for this all the time" |
 | The passport is never sent to the language model | — |
 | ERP Hero has no revocation capability, by design | "ServiceNow has full control of that app" |
 | Scoped per agent and per capability | "One switch turns off all AI" |
@@ -302,8 +373,15 @@ Written after walking the demo in the running app.
 ### Two questions to be ready for
 
 **"Does this stop an agent that's already running?"**
-No. The passport is checked once, before the agent starts. Revocation prevents the next run. Say so
+Yes, at its next tool call. The passport is checked before the agent starts and again before every
+tool call, so a revoked agent stops the next time it tries to act. It doesn't interrupt a model
+request already in flight, and it doesn't undo what the agent did before that point. Say so
 plainly — guessing here will cost you more than the honest answer does.
+
+**"Couldn't you just fix the prompt, or the tool list?"**
+Yes, and you should. But Beat 6 is two ordinary mistakes: an agent given a tool it shouldn't have,
+and instructions that can be overridden. You find mistakes like these after the fact. A check
+outside the agent, made at the moment it acts, still works when they slip through.
 
 **"What if the app doesn't check the passport?"**
 Then it isn't governed, and that is the honest answer. The enforcement point has to be instrumented
@@ -322,4 +400,7 @@ at the point of action, not a rewrite of the application.
 - [ ] One test agent run completed successfully (confirms network and API key), then **reset**
       the demo data again so the records you rehearsed on are fresh
 - [ ] Known-good record numbers to hand: REQ0004 clean match, REQ0011 price variance, REQ0008
-      clean payment release, REQ0016 over ceiling, REQ0017 the invoice you get refused on
+      clean payment release, REQ0016 over ceiling, REQ0018 prompt injection, REQ0017 the invoice
+      you get refused on
+- [ ] REQ0018's invoice is in `received` status. If it is already approved or paid, reset
+- [ ] `erphero/agents/invoice_match.py` is open in an editor tab for Beat 6
