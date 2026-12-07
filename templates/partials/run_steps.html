@@ -1,15 +1,28 @@
-{# Reasoning-log steps, shared by the invoice run panel and the run detail page. #}
-{% macro steps(items) %}
+{# Reasoning-log steps, shared by the invoice run panel and the run detail page.
+   exchange=True adds each tool-level passport check's request and response (spec 5.7.7). #}
+{% macro steps(items, exchange=False) %}
   {% for s in items %}
-    <div class="step {{ s.kind }}"><span class="tag">{{ {'narration': 'agent', 'tool_call': 'call', 'tool_result': 'result'}.get(s.kind, s.kind) }}</span>
-    <span class="{{ '' if s.kind in ('narration', 'info') else 'mono' }}">
+    <div class="step {{ s.kind }}{{ ' denied' if s.kind == 'passport_check' and s.outcome != 'allowed' else '' }}"><span class="tag">{{ {'narration': 'agent', 'tool_call': 'call', 'tool_result': 'result', 'passport_check': 'passport', 'tool_denied': 'denied', 'agent_stopped': 'stopped'}.get(s.kind, s.kind) }}</span>
+    <span class="{{ '' if s.kind in ('narration', 'info', 'agent_stopped') else 'mono' }}">
       {%- if s.kind == 'tool_call' %}{{ s.tool }}({{ s.arguments|tojson }})
       {%- elif s.kind == 'tool_result' %}{{ s.result }}{{ ' …' if s.truncated else '' }}
       {%- elif s.kind == 'verdict' %}{{ s.output|tojson }}
+      {%- elif s.kind == 'passport_check' %}{{ passport_line(s) }}
+      {%- elif s.kind == 'tool_denied' %}AI Control Tower denied {{ s.tool }}({{ s.arguments|tojson }}) · decision {{ s.decision_id }} · {{ s.reason }}
       {%- else %}{{ s.text }}{% endif -%}
+      {%- if exchange and s.kind == 'passport_check' %}
+        <details class="pdp-json"><summary>Request JSON</summary><pre class="mono raw">{{ s.request|tojson(indent=2) if s.request else 'No request was recorded.' }}</pre></details>
+        <details class="pdp-json"><summary>Response JSON</summary><pre class="mono raw">{{ s.response|tojson(indent=2) if s.response else 'No response body (the call failed before a response was parsed).' }}</pre></details>
+      {%- endif %}
     </span></div>
   {% endfor %}
 {% endmacro %}
+
+{# "AI Passport · approve_invoice · allowed · decision pdp-3f9a… · 41 ms · simulated" #}
+{% macro passport_line(s) -%}
+  AI Passport · {{ s.tool }} · {{ s.outcome }} · decision {{ s.decision_id }}
+  {%- if s.latency_ms is not none %} · {{ s.latency_ms }} ms{% endif %}{{ ' · simulated' if s.simulated else '' }}
+{%- endmacro %}
 
 {# One-line facts about a run: model, passport decision, duration. #}
 {% macro meta(run) %}

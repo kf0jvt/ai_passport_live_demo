@@ -87,26 +87,43 @@ class ServiceNowPassportClient:
         self._timeout = timeout
 
     def verify(self, *, agent_key: str, scope: str, passport: str) -> PassportDecision:
+        return self._decide(SAMPLE_REQUEST)
+
+    def verify_tool(self, *, agent_key: str, scope: str, tool: str, arguments: dict,
+                    resource: dict, context: dict, passport: str) -> PassportDecision:
+        """Ask whether this agent may make this tool call (spec 5.7.3). Unlike `verify`, the body is
+        built from the call. The passport is not placed in it yet, as for `verify` (spec 5.6.3)."""
+        body = {
+            "subject": {"type": "sn_agent", "id": f"sn:agent:{agent_key}",
+                        "properties": {"agent_key": agent_key, "scope": scope}},
+            "resource": {"type": "sn_tool", "id": tool,
+                         "properties": {"operation": "execute", "arguments": arguments, **resource}},
+            "action": {"name": "execute"},
+            "context": context,
+        }
+        return self._decide(body)
+
+    def _decide(self, request_body: dict) -> PassportDecision:
         headers = {"Content-Type": "application/json"}
         if self._auth_token:
             headers["Authorization"] = f"Bearer {self._auth_token}"
         # Never log headers (bearer token) or the passport.
-        log.debug("AICT PDP request body: %s", SAMPLE_REQUEST)
+        log.debug("AICT PDP request body: %s", request_body)
         started = time.monotonic()
         try:
-            response = self._http.post(self._url, json=SAMPLE_REQUEST, headers=headers,
+            response = self._http.post(self._url, json=request_body, headers=headers,
                                        timeout=self._timeout)
         except requests.RequestException as exc:
-            raise self._error(f"PDP request failed: {type(exc).__name__}", started) from exc
+            raise self._error(f"PDP request failed: {type(exc).__name__}", started, request_body) from exc
         latency_ms = round((time.monotonic() - started) * 1000)
         if not 200 <= response.status_code < 300:
-            raise self._error(f"PDP returned HTTP {response.status_code}", started)
+            raise self._error(f"PDP returned HTTP {response.status_code}", started, request_body)
         try:
             body = response.json()
         except ValueError as exc:
-            raise self._error("PDP response was not valid JSON", started) from exc
+            raise self._error("PDP response was not valid JSON", started, request_body) from exc
         if not isinstance(body, dict) or not isinstance(body.get("decision"), bool):
-            raise self._error("PDP response had no boolean 'decision'", started)
+            raise self._error("PDP response had no boolean 'decision'", started, request_body)
 
         context = body.get("context")
         aict = context.get("aict") if isinstance(context, dict) else None
@@ -119,9 +136,9 @@ class ServiceNowPassportClient:
         return PassportDecision(
             allowed=body["decision"], decision_id=str(decision_id), reason=str(reason),
             evaluated_at=datetime.now(timezone.utc), raw=body, latency_ms=latency_ms,
-            endpoint=self._url, simulated=self._simulated, request=SAMPLE_REQUEST)
+            endpoint=self._url, simulated=self._simulated, request=request_body)
 
-    def _error(self, message: str, started: float) -> PassportClientError:
+    def _error(self, message: str, started: float, request_body: dict) -> PassportClientError:
         return PassportClientError(
             message, latency_ms=round((time.monotonic() - started) * 1000), endpoint=self._url,
-            simulated=self._simulated, request=SAMPLE_REQUEST)
+            simulated=self._simulated, request=request_body)

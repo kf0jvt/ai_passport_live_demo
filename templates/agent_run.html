@@ -23,7 +23,7 @@
 <details class="pdp-json"><summary>Request JSON</summary><pre class="mono raw">{{ pdp.request or 'No request was recorded.' }}</pre></details>
 <details class="pdp-json"><summary>Response JSON</summary><pre class="mono raw">{{ pdp.response or 'No response body (the call failed before a response was parsed).' }}</pre></details></div>{% endif %}
 <div class="card"><h2>Reasoning log</h2>
-<div class="run-log">{% if run_steps %}{{ steps(run_steps) }}{% else %}<span class="empty">No steps were recorded{{ ' (the agent never started)' if run.run_status == 'denied' else '' }}.</span>{% endif %}</div></div>
+<div class="run-log">{% if run_steps %}{{ steps(run_steps, exchange=True) }}{% else %}<span class="empty">No steps were recorded{{ ' (the agent never started)' if run.run_status == 'denied' else '' }}.</span>{% endif %}</div></div>
 {% if run.raw_response %}<div class="card"><h2>Structured output</h2><pre class="mono raw">{{ raw_response }}</pre></div>{% endif %}
 <p><a href="{{ url_for('agents.runs') }}">← All agent runs</a></p>
 {% endblock %}

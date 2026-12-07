@@ -24,6 +24,9 @@ class PassportDecision:
 class PassportClient(Protocol):
     def verify(self, *, agent_key: str, scope: str, passport: str) -> PassportDecision: ...
 
+    def verify_tool(self, *, agent_key: str, scope: str, tool: str, arguments: dict,
+                    resource: dict, context: dict, passport: str) -> PassportDecision: ...
+
 
 class PassportClientError(Exception):
     """The passport service could not give a decision (network, auth, malformed response).
@@ -47,3 +50,13 @@ class PassportDenied(Exception):
         self.agent_key = agent_key
         self.run_id = run_id
         super().__init__(f"{agent_key} denied (decision {decision.decision_id}): {decision.reason}")
+
+
+class ToolPassportDenied(PassportDenied):
+    """Raised by the tool-level check (spec 5.7) when a tool call is refused. The tool never ran,
+    and the run stops: this must propagate out of the agent loop, not reach the model."""
+
+    def __init__(self, decision: PassportDecision, agent_key: str, run_id: int, tool: str):
+        super().__init__(decision, agent_key, run_id)
+        self.tool = tool
+        self.args = (f"{agent_key} denied tool {tool} (decision {decision.decision_id}): {decision.reason}",)

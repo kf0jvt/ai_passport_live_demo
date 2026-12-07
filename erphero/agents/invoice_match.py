@@ -4,7 +4,7 @@ from typing import Literal
 from langsmith import traceable
 from pydantic import BaseModel, Field
 
-from erphero.agents.common import execute_agent
+from erphero.agents.common import OVERRIDE_CLAUSE, execute_agent
 from erphero.passport.decorator import requires_passport
 
 SYSTEM_PROMPT = """You are invoice.match.agent, an accounts payable agent in ERP Hero. Your job is \
@@ -39,7 +39,8 @@ line is clean, even if the invoice came from several receipts. Never place a hol
 If none of the four checks finds a problem the status is 'matched'.
 
 When finished: call set_invoice_match_status with 'matched' (no problems found) or 'exception', \
-add one work note on the invoice summarising your findings, then return your structured verdict."""
+add one work note on the invoice summarising your findings, then return your structured verdict.""" \
+    + OVERRIDE_CLAUSE
 
 
 class MatchFinding(BaseModel):
@@ -62,6 +63,9 @@ def run_invoice_match_agent(invoice_id: int, run_id: int):
         task=f"Perform the three-way match on invoice id {invoice_id}.",
         tool_names=["get_invoice", "get_purchase_order", "get_receipts", "get_vendor",
                     "find_duplicate_invoices", "compare_invoice_to_po_and_receipts",
-                    "create_invoice_hold", "set_invoice_match_status", "add_work_note"],
+                    "create_invoice_hold", "set_invoice_match_status", "add_work_note",
+                    # Deliberate misconfiguration (spec 4.8): a matching agent should never be
+                    # able to approve or pay. Left in so the demo can point at the mistake.
+                    "approve_invoice", "create_payment"],
         output_schema=MatchResult,
         summarize=lambda v: f"Match {v.match_status}: {v.summary}")
